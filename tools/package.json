@@ -1,0 +1,7 @@
+{
+  "name": "two-room-box-model-tools",
+  "private": true,
+  "description": "Records the walkthrough video of the lab.",
+  "scripts": { "record": "node record-demo.js" },
+  "dependencies": { "playwright-core": "1.48.2" }
+}

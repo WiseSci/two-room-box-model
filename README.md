@@ -1,6 +1,6 @@
 # Two-Room Box Model
 
-Free on-screen models of the box model investigations in OpenSciEd Middle School Unit 6.1, Light & Matter (Lessons 1, 2 and 8). Students can use them before class, after an absence, for extra practice, or to review before the unit test.
+On-screen models of the box model investigations in OpenSciEd Middle School Unit 6.1, Light & Matter (Lessons 1, 2 and 8). Students can use them before class, after an absence, for extra practice, or to review before the unit test.
 
 **Try it:** https://digitaldelights333.github.io/two-room-box-model/
 
@@ -11,7 +11,8 @@ Free on-screen models of the box model investigations in OpenSciEd Middle School
 | `two-room-box-model.html` | The student lab. Four tabs: L1 Day 1, L1 Day 2, L2 Day 1, L8 Day 1. |
 | `box-model-build-guide.html` | Teacher guide for building the physical box model. |
 | `index.html` | Landing page for the live link. |
-| `media/` | One-minute demo video and its poster image. |
+| `media/` | One-minute widescreen walkthrough video (1920x1080, no sound) and its poster image. |
+| `tools/` | Script that records the walkthrough video (Playwright and ffmpeg). |
 
 - **Lesson 1, Day 1:** plan a scale model of the scene in the video.
 - **Lesson 1, Day 2:** match the box model to the video, then open the flap and look into each room.
