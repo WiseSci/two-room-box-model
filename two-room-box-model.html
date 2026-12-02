@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-Room Box Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* Layout: three panes on a lab bench. Setup drawing | big viewing-hole view | student task. Stacks on narrow screens. */
+:root {
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --surface-2: #e3e8ee;
+  --ink: #17202c;
+  --ink-soft: #4b5667;
+  --line: #cdd5df;
+  --accent: #1f4fae;
+  --accent-ink: #ffffff;
+  --accent-soft: #dbe5fa;
+  --lamp: #d9901c;
+  --off: #8a94a3;
+  --rig-bg: #dfe4e9;
+  --rig-ink: #3c4656;
+  --done: #1d7a4f;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --box-line: #8a94a3;
+}
+/* Deliberately light-only: a bright classroom page around the dark viewing hole. */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 18px;
+}
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.wrap { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+.top h1 { margin: 0; font-size: 1.55rem; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.top h1 span { font-weight: 400; color: var(--ink-soft); }
+.top p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.card h2, .viewer h2 { margin: 0 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); }
+
+/* Class box model drawing (Day 2, step 1) */
+.rig-art { background: var(--rig-bg); border-radius: 8px; overflow: hidden; }
+.rig-art svg { display: block; width: 100%; height: auto; }
+.rig-art .lbl { fill: var(--rig-ink); font-family: var(--font-body); font-size: 11px; }
+.rig-art .leader { stroke: var(--rig-ink); stroke-width: 0.8; fill: none; opacity: 0.7; }
+
+.lights { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.lights li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.lights .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--off); }
+.lights .on .dot { background: var(--lamp); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 30%, transparent); }
+.lights b { font-weight: 700; }
+
+/* Viewer */
+.viewer { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; min-width: 0; margin-top: 8px; }
+.viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  width: min(100%, calc((100dvh - 250px) * 10 / 7)); min-width: min(100%, 300px); margin-inline: auto; }
+.tabs { display: inline-flex; padding: 4px; gap: 4px; background: var(--surface-2); border-radius: 999px; border: 1px solid var(--line); }
+.tabs button {
+  font: inherit; font-weight: 700; font-size: 0.95rem; border: 0; border-radius: 999px; padding: 8px 16px; min-height: 40px;
+  background: transparent; color: var(--ink-soft); cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+}
+.tabs button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tabs svg { width: 18px; height: 18px; }
+.where { margin: 0 0 0 auto; color: var(--ink-soft); font-size: 0.9rem; text-align: right; }
+.frame-outer { width: min(100%, calc((100dvh - 250px) * 10 / 7)); min-width: min(100%, 300px); margin-inline: auto; }
+.frame {
+  position: relative; width: 100%; aspect-ratio: 10 / 7; max-width: 100%; border-radius: 14px; overflow: hidden;
+  background: #050403; box-shadow: 0 0 0 6px #cfc8bb, 0 0 0 7px #a9a294, 0 10px 30px rgba(0,0,0,.25);
+}
+.frame > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.flap { position: absolute; inset: 0; transform-origin: 50% 0; transition: transform .55s cubic-bezier(.3,.7,.3,1), opacity .4s ease .2s; }
+.flap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.flap.lifted { transform: perspective(900px) rotateX(70deg); opacity: 0; pointer-events: none; }
+.flap button {
+  position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%);
+  font: inherit; font-weight: 700; font-size: 1rem; padding: 10px 20px; min-height: 44px; border-radius: 999px; border: 2px solid #1f4fae;
+  background: #ffffff; color: #1f4fae; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); white-space: nowrap;
+}
+.flap button:focus-visible { outline: 3px solid #1f4fae; outline-offset: 3px; }
+.flap .flap-tag {
+  position: absolute; left: 50%; top: 7%; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 999px;
+  background: rgba(255,255,255,.85); color: #2a3240; font-size: .85rem; font-weight: 700; white-space: nowrap;
+}
+.view-actions { display: flex; justify-content: center; }
+.linkish { font: inherit; font-size: .9rem; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 4px 6px; }
+.linkish:focus-visible { outline: 3px solid var(--accent); border-radius: 4px; }
+
+/* Task */
+.task { display: flex; flex-direction: column; gap: 12px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.step { display: grid; grid-template-columns: 30px minmax(0,1fr); gap: 4px 10px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+.step .num {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .95rem;
+  background: var(--surface); border: 2px solid var(--line); color: var(--ink-soft); grid-row: span 2;
+}
+.step.done .num { background: var(--done); border-color: var(--done); color: #fff; }
+.step h3 { margin: 3px 0 0; font-size: 1.02rem; }
+.step p { margin: 0; font-size: .93rem; color: var(--ink); }
+.step .sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink-soft); cursor: pointer; }
+.check input {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; cursor: pointer;
+  border: 2px solid var(--box-line); border-radius: 5px; background: #ffffff;
+}
+.check input:checked {
+  border-color: var(--done); background: #e6f4ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231d7a4f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat;
+}
+.check input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lesson-tag { margin: 2px 0 0; font-size: .9rem; color: var(--ink-soft); font-weight: 700; letter-spacing: .02em; }
+.pill { font-size: .8rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); background: var(--surface); }
+.pill.yes { border-color: var(--done); color: var(--done); font-weight: 700; }
+.starters { grid-column: 2; margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-style: italic; font-size: .93rem; color: var(--ink-soft); }
+.tip { margin: 0; font-size: .9rem; color: var(--ink-soft); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+
+[hidden] { display: none !important; }
+.model { display: flex; flex-direction: column; gap: 12px; }
+.intro { display: grid; gap: 6px; max-width: 80ch; }
+.card .intro h2 { margin: 0; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.intro p { margin: 0; }
+.intro .video-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.model-h { margin: 6px 0 0; font-size: 1rem; }
+.act { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1.5px solid var(--accent); border-radius: 6px; color: var(--accent); font-size: .78rem; font-weight: 700; letter-spacing: .02em; vertical-align: 2px; white-space: nowrap; }
+.intro + .intro { margin-top: 12px; }
+.intro h2 .subtitle { font-weight: 400; color: var(--ink-soft); }
+.intro.after { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.map-details { margin: 12px 0 0; }
+/* NGSS dimension colors: practices blue, crosscutting concepts green (darkened for text contrast) */
+.practices { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 0 4px !important; font-size: .84rem; line-height: 1.35; }
+.practices .sep { color: #0b5394; }
+.practices .ccc { color: #2f6b1f; }
+.std { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.std summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; cursor: pointer; font-weight: 700; font-size: .92rem; color: var(--ink-soft); list-style: none; }
+.std summary::-webkit-details-marker { display: none; }
+.std summary::before { content: ""; width: 7px; height: 7px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.std[open] summary::before { transform: rotate(45deg); }
+.std summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.std-body { padding: 0 14px 12px; font-size: .9rem; max-width: 90ch; }
+.std-body p { margin: 0 0 6px; }
+.std-body ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.map-details summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 700; color: var(--accent); list-style: none; }
+.map-details summary::-webkit-details-marker { display: none; }
+.map-details summary::before { content: ""; width: 8px; height: 8px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+.map-details[open] summary::before { transform: rotate(45deg); }
+.map-details summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.map-details .map { margin-top: 6px; }
+.side { display: flex; flex-direction: column; gap: 8px; }
+.compare-bar { display: flex; }
+.filmout { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.film-frame { box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0,0,0,.12); background: #d8c3a0; }
+.flip-tag {
+  position: absolute; left: 50%; top: 76.3%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+  font: 700 1rem/1.2 var(--font-body); color: #3b2f05; background: #ffe680; border: 2px solid #b8962a; border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25); cursor: pointer; white-space: nowrap;
+}
+.flip-tag svg { width: 20px; height: 20px; flex: none; }
+.flip-act { display: inline-flex; align-items: center; gap: 6px; padding-left: 12px; border-left: 2px solid #b8962a; }
+.flip-tag:hover { filter: brightness(1.04); }
+.flip-tag:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@keyframes flip-x {
+  0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.5,0,1,1); }
+  50% { transform: scaleX(0); animation-timing-function: cubic-bezier(0,0,.5,1); }
+  100% { transform: scaleX(1); }
+}
+@keyframes flip-tag-x {
+  0% { transform: translate(-50%,-50%) scaleX(1); animation-timing-function: cubic-bezier(.5,0,1,1); }
+  50% { transform: translate(-50%,-50%) scaleX(0); animation-timing-function: cubic-bezier(0,0,.5,1); }
+  100% { transform: translate(-50%,-50%) scaleX(1); }
+}
+#filmout .sheet { transform-box: view-box; transform-origin: 400px 265px; }
+.film-frame.flipping #filmout .sheet { animation: flip-x .6s; }
+.film-frame.flipping .flip-tag { animation: flip-tag-x .6s; }
+.viewer-slot { grid-column: 1 / -1; }
+.bench { grid-column: 1 / -1; margin-top: 8px; display: grid; gap: 12px 16px; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); align-items: start; }
+.bench .viewer { margin-top: 0; }
+.bench .viewer-slot { grid-column: auto; min-width: 0; }
+.controls { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 12px; }
+.ctl-row { display: grid; gap: 5px; }
+.ctl-label { font-weight: 700; font-size: .9rem; display: flex; align-items: center; gap: 8px; }
+.ctl-label .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--off); flex: none; }
+.ctl-label .dot.on { background: var(--lamp); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 30%, transparent); }
+fieldset.ctl-row { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.ctl-row legend { padding: 0; margin-bottom: 5px; }
+.radios { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.radio { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-size: .95rem; }
+.radio input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border: 2px solid var(--box-line); border-radius: 50%; background: #ffffff; cursor: pointer; flex: none; display: grid; place-items: center; }
+.radio input:checked { border-color: var(--accent); background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%231f4fae' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.radio:has(input:checked) span { font-weight: 700; color: var(--accent); }
+.radio input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ctl-val { margin-left: auto; font-weight: 400; color: var(--ink-soft); }
+.level { -webkit-appearance: none; appearance: none; width: 100%; margin: 4px 0 0; height: 28px; background: transparent; cursor: pointer; }
+.level::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.level::-moz-range-track { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.level::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #ffffff; border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.level::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #ffffff; border: 3px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.level:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ticks { position: relative; height: 1.2em; margin: 0 9px; font-size: .75rem; line-height: 1.15; color: var(--ink-soft); }
+.ticks span { position: absolute; left: calc(var(--i) / (var(--n) - 1) * 100%); transform: translateX(-50%); white-space: nowrap; }
+.ticks span:first-child { transform: translateX(-9px); }
+.ticks span:last-child { transform: translateX(calc(-100% + 9px)); }
+.nb-wrap { grid-column: 2; overflow-x: auto; margin-top: 6px; }
+.nb-table { border-collapse: collapse; background: var(--surface); font-size: .88rem; width: 100%; max-width: 720px; }
+.nb-table th, .nb-table td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.nb-table th { background: var(--accent-soft); }
+.nb-table td { height: 30px; }
+.screens { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; }
+.screens a { text-decoration: none; font-weight: 700; font-size: .95rem; color: var(--ink-soft); padding: 8px 16px; border-radius: 999px; min-height: 40px; display: inline-flex; align-items: center; }
+.screens a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.screens a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.top { align-items: center; }
+
+.screen { display: block; }
+.build-area {
+  grid-column: 1 / -1; margin-top: 8px; display: grid; gap: 12px 16px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr); grid-template-rows: auto 1fr;
+}
+.build-area .build-art { grid-row: 1 / span 2; align-self: start; }
+.build-area .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.model-area { grid-column: 1 / -1; margin-top: 8px; display: grid; gap: 12px 16px; grid-template-columns: minmax(0, 460px) minmax(240px, 560px); align-items: start; }
+.model-art { display: flex; flex-direction: column; gap: 8px; max-width: 480px; }
+.model-art .lights li { background: var(--surface); }
+.model-area .compare { background: var(--surface); }
+.step .tip { grid-column: 2; margin-top: 6px; background: var(--surface); }
+.solo, .teach { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0; }
+.solo { border-color: #b9c9ec; background: #f4f7fd; }
+.solo summary, .teach summary { cursor: pointer; padding: 12px 14px; font-weight: 700; min-height: 44px; }
+.solo summary:focus-visible, .teach summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
+.solo-body, .teach ul { padding: 0 14px 14px; margin: 0; font-size: .95rem; }
+.solo-body p { margin: 0 0 8px; }
+.video-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px 8px 10px; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 700; text-decoration: none; }
+.video-link svg { width: 24px; height: 24px; flex: none; }
+.video-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.video-note { font-size: .85rem; color: var(--ink-soft); margin-left: 6px; }
+.solo-body ol { margin: 0; padding-left: 1.3em; display: grid; gap: 3px; }
+.teach ul { padding-left: 2.2em; display: grid; gap: 6px; color: var(--ink); }
+.build-art { background: var(--rig-bg); border-radius: 10px; }
+.build-art svg { display: block; width: 100%; height: auto; max-height: max(240px, calc(100dvh - 420px)); }
+.build-art .hand { font-family: var(--font-body); font-size: 15px; font-weight: 700; fill: #26407e; }
+.build-art .empty { font-family: var(--font-body); font-size: 13px; fill: var(--rig-ink); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.shelf fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.shelf legend { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); padding: 0; margin-bottom: 6px; }
+.part {
+  font: inherit; font-size: .93rem; text-align: left; display: flex; align-items: center; gap: 9px; padding: 7px 10px; min-height: 44px;
+  border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.part .ico { width: 26px; height: 26px; flex: none; }
+.part[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.part[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--accent); font-weight: 700; }
+.part:disabled { opacity: .45; cursor: not-allowed; }
+.part:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hint { margin: 0; font-size: .9rem; color: var(--ink-soft); min-height: 1.4em; }
+.btn { font: inherit; font-weight: 700; font-size: .92rem; padding: 8px 16px; min-height: 42px; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+.compare { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.compare h3 { margin: 0 0 8px; font-size: 1rem; }
+.compare ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; font-size: .94rem; }
+.compare li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; }
+.compare .mk { font-weight: 700; color: var(--done); }
+.compare .mk.no { color: var(--off); }
+.compare .diff { color: var(--ink-soft); }
+.compare p { margin: 10px 0 0; font-size: .9rem; color: var(--ink-soft); }
+
+.credit { font-size: .8rem; color: var(--ink-soft); max-width: 100ch; }
+.credit p { margin: 0 0 4px; }
+.credit a { color: inherit; }
+
+@media (max-width: 900px) {
+  .build-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .build-area .build-art { grid-row: auto; }
+  .model-area { grid-template-columns: minmax(0, 1fr); }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .frame-outer { width: 100%; }
+}
+@media (max-width: 620px) {
+  .build-area .shelf { grid-template-columns: minmax(0, 1fr); }
+  .top h1 { font-size: 1.3rem; }
+}
+/* Plan a scale model (L1 Day 1) and box model mapping (L1 Day 2) */
+.planner { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pl-col { display: grid; gap: 8px; min-width: 0; }
+.pl-col .model-h { margin: 0; }
+.vparts { display: grid; gap: 6px; }
+.vpart { display: flex; align-items: stretch; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); }
+.vpart.active { border: 2px solid var(--accent); background: var(--accent-soft); }
+.vp-main { flex: 1 1 auto; min-width: 0; font: inherit; text-align: left; display: grid; gap: 2px; align-content: center; padding: 8px 12px; min-height: 48px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); cursor: pointer; }
+.vp-main .vp-name { font-weight: 700; }
+.vp-main .vp-pick { font-size: .85rem; color: var(--ink-soft); }
+.vpart.planned .vp-pick { color: var(--ink); }
+.vp-out { flex: none; align-self: center; margin: 6px 8px 6px 0; font: inherit; font-size: .8rem; line-height: 1.15; padding: 6px 10px; min-height: 36px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+.vp-out[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.vp-out[aria-pressed="true"]::before { content: "✓ "; }
+.vp-main:focus-visible, .vp-out:focus-visible, .thing:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pl-shelf { background: var(--surface-2); border-radius: 12px; padding: 12px; }
+.stuff { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.thing { font: inherit; font-size: .92rem; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 10px; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.thing .ico { width: 26px; height: 26px; flex: none; }
+.thing[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); font-weight: 700; }
+.thing[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--accent); font-weight: 700; }
+.own { display: grid; gap: 4px; }
+.own label { font-weight: 700; font-size: .9rem; }
+.own-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.own-row input { flex: 1 1 160px; min-width: 0; font: inherit; padding: 8px 10px; min-height: 42px; border: 1.5px solid var(--box-line); border-radius: 10px; background: #ffffff; color: var(--ink); }
+.own-row input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.hint { margin: 0; font-size: .9rem; color: var(--ink-soft); min-height: 1.3em; }
+.myplan { display: grid; gap: 6px; margin-top: 16px; justify-items: start; }
+.myplan .model-h { margin: 0; }
+.plan-table { width: 100%; max-width: 760px; border-collapse: collapse; font-size: .94rem; background: var(--surface); }
+.plan-table th, .plan-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.plan-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); border-bottom-width: 2px; }
+.muted { color: var(--ink-soft); }
+.mapping { display: grid; gap: 10px; margin-bottom: 16px; justify-items: start; }
+.mapping .video-row { margin: 0; }
+.map { width: 100%; display: grid; gap: 6px; }
+.map p { margin: 0; font-size: .9rem; }
+@media (max-width: 900px) { .planner { grid-template-columns: minmax(0, 1fr); } .vparts { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) {
+  .flap { transition: none; }
+  .film-frame.flipping #filmout .sheet, .film-frame.flipping .flip-tag { animation: none; }
+}
+</style>
+
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="soft-sm" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="soft-xs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="edge-blur" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>
+    <pattern id="corr-v" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="none"/><line x1="0.5" y1="0" x2="0.5" y2="7" stroke="#000" stroke-opacity="0.06"/></pattern>
+    <pattern id="corr-sm" width="3.5" height="4" patternUnits="userSpaceOnUse"><line x1="0.4" y1="0" x2="0.4" y2="4" stroke="#000" stroke-opacity="0.07"/></pattern>
+    <pattern id="zebra" width="9" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><rect width="9" height="40" fill="#f1efe9"/><rect width="4" height="40" fill="#1d1d1f"/></pattern>
+
+    <!-- Cardboard surfaces (lit) -->
+    <linearGradient id="g-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5835a"/><stop offset="1" stop-color="#c49e6e"/></linearGradient>
+    <linearGradient id="g-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bb966b"/><stop offset="1" stop-color="#dcb684"/></linearGradient>
+    <linearGradient id="g-left" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b48e63"/><stop offset="1" stop-color="#9a7750"/></linearGradient>
+    <linearGradient id="g-right" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#b48e63"/><stop offset="1" stop-color="#9a7750"/></linearGradient>
+    <linearGradient id="g-ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#755839"/><stop offset="1" stop-color="#906f4a"/></linearGradient>
+    <linearGradient id="g-mat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f2ec"/><stop offset="1" stop-color="#d9d5cb"/></linearGradient>
+    <radialGradient id="g-pool"><stop offset="0" stop-color="#fff7e6" stop-opacity="1"/><stop offset="0.55" stop-color="#ffefd2" stop-opacity="0.55"/><stop offset="1" stop-color="#ffe9c4" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-vignette" cx="0.5" cy="0.48" r="0.72"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.75"/></radialGradient>
+    <linearGradient id="g-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0" stop-opacity="0.95"/><stop offset="1" stop-color="#fff3dc" stop-opacity="0.55"/></linearGradient>
+
+    <!-- Toy colors -->
+    <linearGradient id="g-stego" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8bff"/><stop offset="0.45" stop-color="#2a4fe0"/><stop offset="1" stop-color="#132a8f"/></linearGradient>
+    <linearGradient id="g-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe0cb"/><stop offset="1" stop-color="#1c8b95"/></linearGradient>
+    <linearGradient id="g-ele" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9da3a8"/><stop offset="1" stop-color="#5f656b"/></linearGradient>
+    <linearGradient id="g-horse" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07a52"/><stop offset="1" stop-color="#6e4428"/></linearGradient>
+    <linearGradient id="g-tape" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9399"/><stop offset="0.5" stop-color="#b8bec4"/><stop offset="1" stop-color="#8a9096"/></linearGradient>
+    <linearGradient id="g-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838a"/><stop offset="0.35" stop-color="#e6e9ec"/><stop offset="1" stop-color="#6c7279"/></linearGradient>
+    <linearGradient id="g-boxfront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f7f3"/><stop offset="1" stop-color="#e2e2dc"/></linearGradient>
+
+    <!-- Toys. Each faces LEFT in its own coordinates; flip with scale(-1,1). -->
+    <symbol id="toy-stego" viewBox="0 0 136 84">
+      <rect x="55" y="58" width="8" height="18" rx="2" fill="#10247a"/>
+      <rect x="82" y="58" width="9" height="19" rx="2" fill="#10247a"/>
+      <g id="stego-plates" fill="url(#g-plate)"></g>
+      <path fill="url(#g-stego)" d="M7,58 C5,54 9,50 15,50 C21,50 25,48 29,44 C39,30 57,22 75,24 C93,26 107,38 115,50 C119,56 124,60 129,62 L128,65 C120,65 110,62 102,60 L101,62 L102,79 L92,79 L90,64 C80,66 70,66 62,64 L51,62 L51,77 L42,77 L41,61 C36,59 32,57 28,56 C24,58 20,62 14,62 C10,62 7,61 7,58 Z"/>
+      <path fill="#7fa6ff" opacity=".35" d="M34,44 C44,32 60,26 76,27 C90,28 101,36 108,44 C96,36 84,33 72,33 C58,33 46,38 34,44 Z"/>
+      <path fill="#d8f3ff" d="M118,57 L125,45 L122,58 Z M123,60 L132,51 L127,61 Z"/>
+      <circle cx="13.5" cy="54" r="1.3" fill="#0b1440"/>
+    </symbol>
+    <symbol id="toy-elephant" viewBox="0 0 130 100">
+      <g transform="translate(130,0) scale(-1,1)">
+        <rect x="30" y="56" width="12" height="40" rx="3" fill="#4d5257"/>
+        <rect x="72" y="56" width="12" height="40" rx="3" fill="#4d5257"/>
+        <path d="M18,46 C14,52 13,58 14,64" stroke="#5f656b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="58" cy="50" rx="40" ry="28" fill="url(#g-ele)"/>
+        <rect x="40" y="60" width="13" height="38" rx="3" fill="#6a7076"/>
+        <rect x="82" y="60" width="13" height="38" rx="3" fill="#6a7076"/>
+        <circle cx="98" cy="40" r="19" fill="url(#g-ele)"/>
+        <path d="M108,46 C117,56 117,72 113,92 L104,92 C108,74 106,61 100,53 Z" fill="#7b8186"/>
+        <ellipse cx="87" cy="43" rx="11" ry="16" fill="#80868b"/>
+        <path d="M104,55 C108,58 112,58 114,55" stroke="#efe9dc" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="104" cy="35" r="1.6" fill="#222"/>
+      </g>
+    </symbol>
+    <symbol id="toy-zebra" viewBox="0 0 120 110">
+      <g stroke="#1d1d1f" stroke-width="5.5" stroke-linecap="round" fill="none">
+        <path d="M45,62 L44,104"/><path d="M53,64 L55,104"/><path d="M83,62 L85,104"/><path d="M91,60 L95,104"/>
+        <path d="M97,50 C103,58 104,68 102,78" stroke-width="3"/>
+      </g>
+      <ellipse cx="68" cy="54" rx="32" ry="15" fill="url(#zebra)"/>
+      <path d="M44,52 C37,42 33,30 31,20 L43,16 C45,28 49,38 56,46 Z" fill="url(#zebra)"/>
+      <path d="M31,20 C27,14 22,14 19,18 L11,34 C10,38 14,40 17,37 L29,27 C35,27 41,23 43,16 Z" fill="url(#zebra)"/>
+      <path d="M33,14 L35,5 L39,13 Z M38,13 L41,5 L43,14 Z" fill="#1d1d1f"/>
+      <path d="M32,19 C38,25 44,36 52,44" stroke="#1d1d1f" stroke-width="3" fill="none"/>
+    </symbol>
+    <symbol id="toy-horse" viewBox="0 0 112 122">
+      <g stroke="#6a4024" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M74,76 L80,96 L84,118"/><path d="M66,78 L68,98 L70,118"/>
+        <path d="M46,58 L34,66 L28,58"/><path d="M52,62 L42,76 L35,72"/>
+      </g>
+      <path d="M89,74 C100,84 102,94 98,106" stroke="#3a2416" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path fill="url(#g-horse)" d="M44,54 C40,44 38,34 40,26 C38,22 32,18 26,18 L16,26 C15,30 18,32 22,30 L32,30 C38,32 44,30 50,27 C54,36 58,42 64,46 C74,52 86,62 90,74 C92,82 86,89 78,87 C70,85 62,77 56,71 C50,66 46,60 44,54 Z"/>
+      <path d="M41,22 C48,30 54,38 62,45" stroke="#3a2416" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M33,20 L36,10 L40,20 Z" fill="#6a4024"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Two-Room Box Model</h1>
+      <p class="lesson-tag" id="lesson-tag">Unit 6.1 Light &amp; Matter</p>
+    </div>
+    <nav class="screens" aria-label="Parts of the lab">
+      <a href="#plan" id="nav-plan" aria-label="Lesson 1, Day 1">L1 · Day 1</a>
+      <a href="#look" id="nav-look" aria-label="Lesson 1, Day 2">L1 · Day 2</a>
+      <a href="#l2" id="nav-l2" aria-label="Lesson 2, Day 1">L2 · Day 1</a>
+      <a href="#l8" id="nav-l8" aria-label="Lesson 8, Day 1">L8 · Day 1</a>
+    </nav>
+  </header>
+
+  <!-- LESSON 1, DAY 1: PLAN A SCALE MODEL -->
+  <main class="screen" id="screen-plan">
+    <section class="card model" aria-labelledby="plan-h">
+      <details class="std">
+        <summary>Standards for this day</summary>
+        <div class="std-body">
+          <p><b>Building toward:</b> MS-PS4-2 Develop and use a model to describe that waves are reflected, absorbed, or transmitted through various materials. MS-LS1-8 Gather and synthesize information that sensory receptors respond to stimuli by sending messages to the brain for immediate behavior or storage as memories.</p>
+          <p><b>Lesson goal for this day:</b></p>
+          <ul><li><b>1.A</b> Develop a model to identify the important parts of the system and how those parts interact that could cause an object to look different in different light conditions. <span class="muted">(Developing and Using Models; Systems and System Models)</span></li></ul>
+        </div>
+      </details>
+      <div class="intro">
+        <h2 id="plan-h"><span class="act">Activity 5</span> Navigation <span class="subtitle">· Plan a scale model</span></h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Developing and Using Models</span><span class="ccc"><b>Crosscutting concept:</b> Systems and System Models</span></p>
+        <p>A scale model is a small version of something real that you can use to test ideas. Pick a part of the scene in the video. Then choose what you would use for it in a small model, or leave it out.</p>
+        <p class="video-row"><a class="video-link" href="https://youtu.be/ocs6BXQPOgg" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>Watch the Music Lesson video</a> <span class="video-note">Opens YouTube in a new tab.</span></p>
+      </div>
+      <div class="planner">
+        <div class="pl-col">
+          <h3 class="model-h" id="vp-h">Parts of the scene in the video</h3>
+          <div class="vparts" id="vparts" role="group" aria-labelledby="vp-h"></div>
+        </div>
+        <div class="pl-col pl-shelf">
+          <h3 class="model-h" id="shelf-h">What would you use for <span id="shelf-for">the music student</span>?</h3>
+          <div class="stuff" id="stuff" role="group" aria-labelledby="shelf-h"></div>
+          <div class="own">
+            <label for="own-text">Something else</label>
+            <div class="own-row"><input id="own-text" type="text" maxlength="40" autocomplete="off" spellcheck="true"><button type="button" class="btn" id="own-use">Use this</button></div>
+          </div>
+          <p class="hint" id="plan-live" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="myplan">
+        <h3 class="model-h">My plan</h3>
+        <p class="muted" id="plan-empty">Nothing planned yet.</p>
+        <table class="plan-table" id="plan-table" hidden>
+          <thead><tr><th scope="col">In the video</th><th scope="col">In my model</th></tr></thead>
+          <tbody id="plan-body"></tbody>
+        </table>
+        <button type="button" class="linkish" id="plan-reset" hidden>Start over</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- LESSON 1, DAY 2: LOOK INSIDE -->
+  <main class="screen" id="screen-look" hidden>
+    <section class="card model" aria-labelledby="look-h">
+      <details class="std">
+        <summary>Standards for this day</summary>
+        <div class="std-body">
+          <p><b>Building toward:</b> MS-PS4-2 Develop and use a model to describe that waves are reflected, absorbed, or transmitted through various materials. MS-LS1-8 Gather and synthesize information that sensory receptors respond to stimuli by sending messages to the brain for immediate behavior or storage as memories.</p>
+          <p><b>Lesson goals for this day:</b></p>
+          <ul><li><b>1.A</b> Develop a model to identify the important parts of the system and how those parts interact that could cause an object to look different in different light conditions. <span class="muted">(Developing and Using Models; Systems and System Models)</span></li><li><b>1.B</b> Ask questions that arise from observations of a phenomenon in which an object appears different depending on the light conditions within the defined system. <span class="muted">(Asking Questions; Systems and System Models)</span></li></ul>
+        </div>
+      </details>
+      <div class="intro">
+        <h2 id="look-h"><span class="act">Activity 7</span> Map the box model to the video</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Developing and Using Models</span><span class="ccc"><b>Crosscutting concept:</b> Systems and System Models</span></p>
+        <p>Look at the drawing of the box model below. Where is each part of the video in the box model? What is missing, and what is extra?</p>
+      </div>
+      <details class="map-details">
+        <summary>Show where each part is in the box model</summary>
+        <div class="map">
+          <table class="plan-table">
+            <thead><tr><th scope="col">In the video</th><th scope="col">In the class box model</th><th scope="col">In your plan</th></tr></thead>
+            <tbody id="map-body"></tbody>
+          </table>
+          <p class="muted" id="map-note"></p>
+        </div>
+      </details>
+      <div class="intro after">
+        <h2><span class="act">Activity 8</span> Carry out the box model investigation</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Asking Questions</span><span class="ccc"><b>Crosscutting concept:</b> Systems and System Models</span></p>
+        <p>The flashlight is on in Room A. Room B is dark. Open the flap and look into each room. Switch between the rooms a few times.</p>
+      </div>
+      <div class="bench">
+        <div class="side">
+          <div class="rig-art">
+        <svg viewBox="0 0 400 262" role="img" aria-labelledby="rig-title">
+          <title id="rig-title">Two white boxes joined end to end. Room B is on the left and Room A is on the right. One-way mirror film sits between them where the boxes meet. A flashlight sticks out of the top of Room A. Each box has a viewing hole on its outer end.</title>
+          <!-- ground shadow -->
+          <ellipse cx="200" cy="222" rx="170" ry="10" fill="#000" opacity=".12"/>
+          <!-- Room B box -->
+          <polygon points="48,92 196,92 196,64 64,64" fill="#fbfbf8" stroke="#bdbdb5" stroke-width="1"/>
+          <polygon points="48,92 196,92 196,64 64,64" fill="url(#corr-sm)" opacity=".4"/>
+          <rect x="48" y="92" width="148" height="124" fill="url(#g-boxfront)" stroke="#bdbdb5" stroke-width="1"/>
+          <line x1="58" y1="92" x2="58" y2="216" stroke="#2c4f8c" stroke-width="1.4"/><line x1="62" y1="92" x2="62" y2="216" stroke="#2c4f8c" stroke-width="1.4"/>
+          <rect x="76" y="124" width="80" height="80" fill="none" stroke="#3a3f47" stroke-width="1"/>
+          <line x1="102" y1="124" x2="102" y2="204" stroke="#3a3f47" stroke-width=".8"/><line x1="128" y1="124" x2="128" y2="204" stroke="#3a3f47" stroke-width=".8"/>
+          <rect x="135" y="140" width="15" height="40" rx="1.5" fill="#8f959c"/>
+          <text x="80" y="115" font-family="Atkinson Hyperlegible, sans-serif" font-weight="700" font-size="16" fill="#26407e">Room B</text>
+          <!-- Room A box -->
+          <polygon points="204,92 352,92 336,64 204,64" fill="#fbfbf8" stroke="#bdbdb5" stroke-width="1"/>
+          <polygon points="204,92 352,92 336,64 204,64" fill="url(#corr-sm)" opacity=".4"/>
+          <rect x="204" y="92" width="148" height="124" fill="url(#g-boxfront)" stroke="#bdbdb5" stroke-width="1"/>
+          <line x1="342" y1="92" x2="342" y2="216" stroke="#2c4f8c" stroke-width="1.4"/><line x1="338" y1="92" x2="338" y2="216" stroke="#2c4f8c" stroke-width="1.4"/>
+          <rect x="244" y="124" width="80" height="80" fill="none" stroke="#3a3f47" stroke-width="1"/>
+          <line x1="270" y1="124" x2="270" y2="204" stroke="#3a3f47" stroke-width=".8"/><line x1="296" y1="124" x2="296" y2="204" stroke="#3a3f47" stroke-width=".8"/>
+          <rect x="250" y="140" width="15" height="40" rx="1.5" fill="#8f959c"/>
+          <text x="236" y="115" font-family="Atkinson Hyperlegible, sans-serif" font-weight="700" font-size="16" fill="#26407e">Room A</text>
+          <!-- lids meeting at the seam -->
+          <rect x="170" y="89" width="26" height="130" fill="#f3f3ef" stroke="#c4c4bc" stroke-width="1"/>
+          <rect x="204" y="89" width="26" height="130" fill="#f3f3ef" stroke="#c4c4bc" stroke-width="1"/>
+          <polygon points="170,89 196,89 196,62 172,62" fill="#fafaf7" stroke="#c4c4bc" stroke-width="1"/>
+          <polygon points="204,89 230,89 228,62 204,62" fill="#fafaf7" stroke="#c4c4bc" stroke-width="1"/>
+          <!-- duct tape over the seam -->
+          <rect x="190" y="61" width="20" height="159" fill="url(#g-tape)"/>
+          <path d="M190,61 L210,61" stroke="#6f757b" stroke-width="1"/>
+          <path d="M192,80 L208,82 M191,140 L209,139 M192,190 L208,192" stroke="#ffffff" stroke-opacity=".25" stroke-width="1"/>
+          <!-- film edge -->
+          <line x1="200" y1="58" x2="200" y2="63" stroke="#9fb3c7" stroke-width="2.5"/>
+          <!-- flashlight on Room A -->
+          <ellipse cx="318" cy="76" rx="9" ry="3" fill="#000" opacity=".18"/>
+          <rect x="311" y="40" width="14" height="36" rx="2" fill="url(#g-metal)"/>
+          <rect x="311" y="52" width="14" height="2" fill="#5b6168"/><rect x="311" y="57" width="14" height="2" fill="#5b6168"/><rect x="311" y="62" width="14" height="2" fill="#5b6168"/>
+          <rect x="313" y="33" width="10" height="8" rx="2" fill="#3e444b"/>
+          <!-- viewing-hole flaps (folded out at each end) -->
+          <path d="M48,140 L36,136 L36,166 L48,170 Z" fill="#eeeeea" stroke="#b4b4ac"/>
+          <rect x="36" y="160" width="12" height="8" fill="#8f959c"/>
+          <path d="M352,140 L364,136 L364,166 L352,170 Z" fill="#eeeeea" stroke="#b4b4ac"/>
+          <rect x="352" y="160" width="12" height="8" fill="#8f959c"/>
+          <!-- labels -->
+          <path class="leader" d="M200,57 L200,40 L176,28"/>
+          <text class="lbl" x="172" y="24" text-anchor="end">one-way mirror film</text>
+          <text class="lbl" x="172" y="37" text-anchor="end" opacity=".8">(inside, between the rooms)</text>
+          <path class="leader" d="M325,36 L340,22"/>
+          <text class="lbl" x="343" y="20">flashlight</text>
+          <!-- viewing hole labels -->
+          <path class="leader" d="M36,170 L26,196"/>
+          <text class="lbl" x="6" y="210">viewing</text><text class="lbl" x="6" y="223">hole</text>
+          <path class="leader" d="M364,170 L374,196"/>
+          <text class="lbl" x="394" y="210" text-anchor="end">viewing</text><text class="lbl" x="394" y="223" text-anchor="end">hole</text>
+        </svg>
+      </div>
+          <ul class="lights" aria-label="Lights in the box model">
+        <li class="on"><span class="dot" aria-hidden="true"></span><span><b>Room A:</b> flashlight on</span></li>
+        <li><span class="dot" aria-hidden="true"></span><span><b>Room B:</b> no light</span></li>
+      </ul>
+        </div>
+        <div class="viewer-slot" data-screen="look"><div class="viewer" id="viewer" aria-label="View through the viewing hole">
+            <div class="viewer-bar">
+        <div class="tabs" role="group" aria-label="Choose a viewing hole">
+          <button type="button" id="tab-A" data-room="A" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2,12 C6,5 18,5 22,12 C18,19 6,19 2,12 Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+            Look into Room A
+          </button>
+          <button type="button" id="tab-B" data-room="B" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2,12 C6,5 18,5 22,12 C18,19 6,19 2,12 Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+            Look into Room B
+          </button>
+        </div>
+        <p class="where" id="where" aria-live="polite">Room A viewing hole</p>
+      </div>
+            <div class="frame-outer">
+        <div class="frame" id="frame">
+          <svg id="scene" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label=""></svg>
+          <div class="flap" id="flap">
+            <svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="800" height="560" fill="#efeee9"/>
+              <rect width="800" height="560" fill="url(#corr-v)" opacity=".5"/>
+              <line x1="70" y1="0" x2="70" y2="560" stroke="#2c4f8c" stroke-width="6"/><line x1="88" y1="0" x2="88" y2="560" stroke="#2c4f8c" stroke-width="6"/>
+              <rect x="300" y="150" width="200" height="200" fill="#f6f5f1"/>
+              <path d="M300,150 L300,350 L500,350 L500,150" fill="none" stroke="#5a5348" stroke-width="3"/>
+              <path d="M300,150 L500,150" stroke="#cfcac0" stroke-width="2" stroke-dasharray="6 5"/>
+              <rect x="350" y="318" width="100" height="70" fill="url(#g-tape)"/>
+              <path d="M350,318 L450,318" stroke="#6f757b" stroke-width="1.5"/>
+              <path d="M350,388 L360,384 L370,389 L380,384 L392,389 L404,384 L416,389 L428,384 L440,389 L450,385" stroke="#80868c" stroke-width="2" fill="none"/>
+            </svg>
+            <p class="flap-tag" id="flap-tag">Room A · flap closed</p>
+            <button type="button" id="open-flap">Open the flap and look</button>
+          </div>
+        </div>
+      </div>
+            <div class="view-actions"><button type="button" class="linkish" id="close-flap" hidden>Close this flap</button></div>
+          </div></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LESSON 2: CHANGE THE LIGHT -->
+  <main class="screen" id="screen-l2" hidden>
+    <section class="card model" aria-labelledby="l2-h">
+      <details class="std">
+        <summary>Standards for this day</summary>
+        <div class="std-body">
+          <p><b>Building toward:</b> MS-PS4-2 Develop and use a model to describe that waves are reflected, absorbed, or transmitted through various materials. MS-LS1-8 Gather and synthesize information that sensory receptors respond to stimuli by sending messages to the brain for immediate behavior or storage as memories.</p>
+          <p><b>Lesson goal for this day:</b></p>
+          <ul><li><b>2.A</b> Ask questions that can be investigated in the classroom and frame a hypothesis about what we will see from both sides of the box model if we change the amount of light on either side (structure). <span class="muted">(Asking Questions; Structure and Function)</span></li></ul>
+        </div>
+      </details>
+      <div class="intro">
+        <h2 id="l2-h"><span class="act">Activity 2</span> Observe the one-way mirror outside the box model</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Asking Questions</span><span class="ccc"><b>Crosscutting concept:</b> Structure and Function</span></p>
+        <p>Look down at the one-way mirror film lying on a toy. What can you see through the film? What can you see on it? Tap the label to flip it over.</p>
+      </div>
+      <div class="filmout">
+        <div class="frame film-frame">
+          <svg id="filmout" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label=""></svg>
+          <button type="button" class="flip-tag" id="flip-film" aria-label="Side 1 is up. Flip the film over."><span id="flip-text">Side 1 up</span><span class="flip-act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Flip</span></button>
+        </div>
+      </div>
+      <div class="intro after">
+        <h2><span class="act">Activity 3</span> Swap the light and make observations of the box model</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Asking Questions</span><span class="ccc"><b>Crosscutting concept:</b> Structure and Function</span></p>
+        <p>Turn off the flashlight in Room A and turn on the one in Room B. Look through both viewing holes.</p>
+      </div>
+      <div class="intro">
+        <h2><span class="act">Activity 5</span> Test different lighting scenarios in the box model</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Asking Questions</span><span class="ccc"><b>Crosscutting concept:</b> Structure and Function</span></p>
+        <p>Turn on the flashlights in both rooms. Then turn both off. Look through both viewing holes each time.</p>
+      </div>
+      <div class="bench">
+        <div class="controls" data-screen="l2"></div>
+        <div class="viewer-slot" data-screen="l2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LESSON 8: BRIGHTNESS AND GLASS -->
+  <main class="screen" id="screen-l8" hidden>
+    <section class="card model" aria-labelledby="l8-h">
+      <details class="std">
+        <summary>Standards for this day</summary>
+        <div class="std-body">
+          <p><b>Building toward:</b> MS-PS4-2 Develop and use a model to describe that waves are reflected, absorbed, or transmitted through various materials. MS-LS1-8 Gather and synthesize information that sensory receptors respond to stimuli by sending messages to the brain for immediate behavior or storage as memories.</p>
+          <p><b>Lesson goal for this day:</b></p>
+          <ul><li><b>8.A</b> Use a model to describe how differences in light on both sides of a one-way mirror strengthens or weakens the one-way mirror phenomenon due to changing the components and interactions within and between systems. <span class="muted">(Developing and Using Models; Systems and System Models)</span></li></ul>
+        </div>
+      </details>
+      <div class="intro">
+        <h2 id="l8-h"><span class="act">Activity 2</span> Investigation to strengthen or weaken the phenomenon</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Developing and Using Models</span><span class="ccc"><b>Crosscutting concept:</b> Systems and System Models</span></p>
+        <p>Each room has a flashlight you can dim. Find the light setups that make the one-way mirror effect strongest and weakest.</p>
+      </div>
+      <div class="intro">
+        <h2><span class="act">Activity 4</span> Closer examination of glass in the box model</h2>
+        <p class="practices"><span class="sep"><b>Science practice:</b> Developing and Using Models</span><span class="ccc"><b>Crosscutting concept:</b> Systems and System Models</span></p>
+        <p>Switch to glass. Find the light setups where glass acts most like a one-way mirror.</p>
+      </div>
+      <div class="bench">
+        <div class="controls" data-screen="l8"></div>
+        <div class="viewer-slot" data-screen="l8"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="credit">
+    <p>Adapted from <a href="https://www.openscied.org" target="_blank" rel="noopener">OpenSciEd</a> Middle School Unit 6.1, Light &amp; Matter, Lessons 1, 2 and 8 (box model investigations), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    <p>This version turns the hands-on box model investigations into on-screen models. It is independent and is not endorsed by OpenSciEd.</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Light model ----------
+     Every view is computed from each lab screen's settings: a flashlight level per room (0 = off, 1 = bright)
+     and the material between the rooms.
+     Looking from room X, the panel shows R x (light in X) bounced back, plus T x (light in the other room) passed through.
+     R = share of light hitting the panel that reflects. T = share that transmits. Both act the same from either side,
+     and R + T stays at or under 1 (the rest is absorbed).
+       Film: the unit says it reflects about half and transmits slightly less.  R 0.55, T 0.45
+       Glass: about 4% reflects at each of its two surfaces.                  R 0.08, T 0.90
+     A room with no flashlight still gets some light from the other room:
+       SPILL = share of light passing through the panel that ends up lighting the far room's walls
+               (the panel is small next to the box's inside surface, and cardboard soaks up some light).
+       LEAK  = light that sneaks around the seams, flaps and flashlight hole. */
+  const MATS = { film: { R: 0.55, T: 0.45, name: "one-way mirror film" }, glass: { R: 0.08, T: 0.9, name: "glass" } };
+  const SPILL = 0.05, LEAK = 0.02;
+  const newLab = () => ({ lv: { A: 1, B: 0 }, mat: "film", room: "A", open: { A: false, B: false }, seen: {} });
+  const SCREENS = { look: newLab(), l2: newLab(), l8: newLab() };
+  let state = SCREENS.look;
+  const other = r => (r === "A" ? "B" : "A");
+  const own = r => state.lv[r];
+  const mat = () => MATS[state.mat];
+  const illum = r => own(r) + (SPILL * mat().T + LEAK) * own(other(r));
+
+  function viewParams(X) {
+    const Y = other(X), EX = illum(X), EY = illum(Y);
+    const refl = mat().R * EX, trans = mat().T * EY;
+    const peak = Math.max(EX, refl, trans, 0.02);
+    const exp = Math.min(0.95 / peak, 4); // the eye adjusts to the brightest thing in view
+    return { X, Y, EX, EY, refl, trans, exp };
+  }
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const f = n => Math.round(n * 1000) / 1000;
+
+  /* ---------- Toy placement ----------
+     near: seen from this room's own viewing hole (toys face left).
+     far:  seen from the film looking toward the room's end wall (local 312 x 199 coordinates). */
+  const TOYS = {
+    A: {
+      near: [{ id: "toy-stego", x: 228, y: 298, w: 350, flip: false }],
+      far:  [{ id: "toy-stego", x: 112, y: 128, w: 92, flip: true }]
+    },
+    B: {
+      near: [
+        { id: "toy-elephant", x: -14, y: 318, w: 300, flip: false },
+        { id: "toy-zebra", x: 296, y: 300, w: 236, flip: false },
+        { id: "toy-horse", x: 556, y: 282, w: 236, flip: true }
+      ],
+      far: [
+        { id: "toy-elephant", x: 34, y: 124, w: 82, flip: true },
+        { id: "toy-zebra", x: 120, y: 112, w: 70, flip: true },
+        { id: "toy-horse", x: 196, y: 104, w: 74, flip: false }
+      ]
+    }
+  };
+  const RATIO = { "toy-stego": 84 / 136, "toy-elephant": 100 / 130, "toy-zebra": 110 / 120, "toy-horse": 122 / 112 };
+
+  function toySVG(t, filterId) {
+    const h = t.w * RATIO[t.id];
+    const use = `<use href="#${t.id}" x="0" y="0" width="${t.w}" height="${f(h)}"/>`;
+    const tr = t.flip ? `translate(${t.x + t.w},${t.y}) scale(-1,1)` : `translate(${t.x},${t.y})`;
+    const shadow = `<ellipse cx="${f(t.w / 2)}" cy="${f(h - 2)}" rx="${f(t.w * 0.38)}" ry="${f(t.w * 0.04)}" fill="#000" opacity=".28" filter="url(#soft-xs)"/>`;
+    return `<g transform="${tr}"${filterId ? ` filter="url(#${filterId})"` : ""}>${shadow}${use}</g>`;
+  }
+
+  function brightFilter(id, slope) {
+    const s = f(slope);
+    return `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer>` +
+      `<feFuncR type="linear" slope="${s}"/><feFuncG type="linear" slope="${s}"/><feFuncB type="linear" slope="${s}"/>` +
+      `</feComponentTransfer></filter>`;
+  }
+
+  /* A room seen from the film plane, looking at its far end wall. 312 x 199 box. */
+  function farRoom(room) {
+    const lit = own(room) > 0;
+    let s = "";
+    s += `<rect width="312" height="199" fill="#9a774f"/>`;
+    s += `<polygon points="0,0 34,-10 34,148 0,199" fill="url(#g-left)"/>`;
+    s += `<polygon points="312,0 278,-10 278,148 312,199" fill="url(#g-right)"/>`;
+    s += `<polygon points="0,199 34,148 278,148 312,199" fill="url(#g-floor)"/>`;
+    s += `<rect x="34" y="-10" width="244" height="158" fill="url(#g-back)"/>`;
+    s += `<rect x="34" y="-10" width="244" height="158" fill="url(#corr-v)"/>`;
+    s += `<path d="M34,148 L278,148 M34,-10 L34,148 M278,-10 L278,148" stroke="#000" stroke-opacity=".18" stroke-width="1.2" fill="none"/>`;
+    if (lit) {
+      s += `<path d="M156,2 L86,148 L226,148 Z" fill="url(#g-cone)" filter="url(#soft-sm)" opacity=".8"/>`;
+      s += `<ellipse cx="156" cy="168" rx="128" ry="27" fill="url(#g-pool)" opacity=".95"/>`;
+      s += `<ellipse cx="156" cy="4" rx="10" ry="5" fill="#fffdf6" filter="url(#soft-xs)"/>`;
+    }
+    TOYS[room].far.forEach(t => { s += toySVG(t, null); });
+    return s;
+  }
+
+  function buildScene(X) {
+    const p = viewParams(X);
+    if (p.EX + p.refl + p.trans < 0.005) return `<rect width="800" height="560" fill="#050403"/>`; // no light anywhere: nothing to see
+    const roomB = clamp01(p.EX * p.exp);
+    const toyB = p.exp * (own(X) + p.EX * 0.3 * (1 - own(X)));
+    const reflOp = clamp01(p.refl * p.exp);
+    const transOp = clamp01(p.trans * p.exp);
+    const floorGlow = clamp01(p.trans * p.exp * 0.32);
+    const lit = own(X) > 0;
+
+    let s = `<defs>${brightFilter("nb", roomB)}${brightFilter("tb", Math.min(toyB, 1.05))}` +
+      `<clipPath id="win"><rect x="244" y="139" width="312" height="199"/></clipPath></defs>`;
+
+    // Room surfaces and the white mat around the film
+    s += `<g filter="url(#nb)">`;
+    s += `<rect width="800" height="560" fill="#9a774f"/>`;
+    s += `<polygon points="0,0 800,0 630,95 170,95" fill="url(#g-ceil)"/>`;
+    s += `<polygon points="0,0 170,95 170,395 0,560" fill="url(#g-left)"/>`;
+    s += `<polygon points="800,0 630,95 630,395 800,560" fill="url(#g-right)"/>`;
+    s += `<polygon points="0,0 170,95 170,395 0,560" fill="url(#corr-v)"/>`;
+    s += `<polygon points="800,0 630,95 630,395 800,560" fill="url(#corr-v)"/>`;
+    s += `<polygon points="0,560 170,395 630,395 800,560" fill="url(#g-floor)"/>`;
+    s += `<rect x="170" y="95" width="460" height="300" fill="url(#g-back)"/>`;
+    s += `<rect x="170" y="95" width="460" height="300" fill="url(#corr-v)"/>`;
+    s += `<path d="M0,0 L170,95 L630,95 L800,0 M170,95 L170,395 L0,560 M630,95 L630,395 L800,560 M170,395 L630,395" stroke="#000" stroke-opacity=".22" stroke-width="2" fill="none"/>`;
+    s += `<rect x="228" y="125" width="344" height="227" fill="url(#g-mat)"/>`;
+    s += `<path d="M228,352 L572,352 L572,125" stroke="#000" stroke-opacity=".18" stroke-width="2" fill="none"/>`;
+    s += `<rect x="242" y="137" width="316" height="203" fill="#2a241d"/>`;
+    s += `</g>`;
+
+    if (lit) {
+      s += `<ellipse cx="400" cy="560" rx="420" ry="200" fill="url(#g-pool)" opacity="${f(0.55 * p.exp * own(X))}" style="mix-blend-mode:screen"/>`;
+      s += `<ellipse cx="400" cy="140" rx="300" ry="160" fill="url(#g-pool)" opacity="${f(0.12 * p.exp * own(X))}" style="mix-blend-mode:screen"/>`;
+      s += `<ellipse cx="405" cy="505" rx="290" ry="78" fill="url(#g-pool)" opacity="${f(0.75 * p.exp * own(X))}" style="mix-blend-mode:screen"/>`;
+    }
+
+    // The film: what comes through from the other room, plus what bounces back from this one
+    s += `<g clip-path="url(#win)" style="isolation:isolate">`;
+    s += `<rect x="244" y="139" width="312" height="199" fill="#050505"/>`;
+    s += `<g transform="translate(244,139)" opacity="${f(transOp)}">${farRoom(p.Y)}</g>`;
+    s += `<g transform="translate(556,139) scale(-1,1)" opacity="${f(reflOp)}" style="mix-blend-mode:screen">${farRoom(X)}</g>`;
+    s += `<rect x="244" y="139" width="312" height="199" fill="#8fa3b5" opacity="0.05"/>`;
+    s += `</g>`;
+
+    if (floorGlow > 0.01) {
+      s += `<ellipse cx="400" cy="420" rx="300" ry="85" fill="url(#g-pool)" opacity="${f(floorGlow)}" style="mix-blend-mode:screen" filter="url(#soft)"/>`;
+      s += `<rect x="244" y="139" width="312" height="199" fill="none" stroke="#fff8ea" stroke-opacity="${f(floorGlow * 0.5)}" stroke-width="6" filter="url(#soft-sm)"/>`;
+    }
+
+    // Toys in this room
+    TOYS[X].near.forEach(t => { s += toySVG(t, "tb"); });
+
+    // Edge of the viewing hole, out of focus, and the dark rim
+    s += `<rect x="-40" y="525" width="880" height="80" fill="#6b4c2f" opacity="${f((0.35 + 0.5 * roomB) * Math.min(1, (p.EX + p.refl + p.trans) * 20))}" filter="url(#edge-blur)"/>`;
+    s += `<rect width="800" height="560" fill="url(#g-vignette)"/>`;
+    return s;
+  }
+
+  // Spoken description of the current view. It says what can be seen, never why.
+  function describeView(X) {
+    const p = viewParams(X), m = mat().name, Y = p.Y, lum = v => v * p.exp;
+    if (p.EX + p.refl + p.trans < 0.005) return `View through Room ${X}'s viewing hole. It is completely dark. Nothing can be seen.`;
+    const room = lum(p.EX) > 0.6 ? "bright" : lum(p.EX) > 0.2 ? "dim" : "very dark";
+    const toys = X === "A" ? "the blue toy dinosaur" : "three toy animals";
+    let s = `View through Room ${X}'s viewing hole. Room ${X} looks ${room}`;
+    s += room === "very dark" ? `, and ${toys} ${X === "A" ? "shows" : "show"} up only as dark shapes. ` : `, and you can see ${toys}. `;
+    const rv = lum(p.refl), tv = lum(p.trans);
+    if (rv < 0.05 && tv < 0.05) s += `The ${m} on the far wall looks dark.`;
+    else if (rv > 2 * tv) s += `The ${m} on the far wall looks like a mirror. It shows Room ${X} and its toys.`;
+    else if (tv > 2 * rv) s += `The ${m} on the far wall looks like a window. Through it you see Room ${Y} and its toys.`;
+    else s += `In the ${m} on the far wall you see a faint picture of Room ${X} mixed with a faint view into Room ${Y}.`;
+    return s;
+  }
+
+  /* ---------- UI state ----------
+     One viewer is shared by every lab screen. It moves into the active screen's slot and uses that screen's settings. */
+  const $ = id => document.getElementById(id);
+  const scene = $("scene"), flap = $("flap");
+  function render() {
+    const r = state.room;
+    scene.innerHTML = buildScene(r);
+    scene.setAttribute("aria-label", state.open[r] ? describeView(r) : `Room ${r}'s viewing hole, flap closed.`);
+    ["A", "B"].forEach(k => $("tab-" + k).setAttribute("aria-pressed", String(k === r)));
+    flap.classList.toggle("lifted", state.open[r]);
+    $("flap-tag").textContent = `Room ${r} · flap closed`;
+    $("close-flap").hidden = !state.open[r];
+    $("where").textContent = `Room ${r} viewing hole · flap ${state.open[r] ? "open" : "closed"}`;
+  }
+
+  /* ---------- Film out of the box (Lesson 2) ----------
+     Top-down view: the film lies flat on a table over a toy in a lit classroom.
+     Through the film you see the toy and table (T). Laid over that is the film's reflection of the ceiling and your head (R).
+     The light above and below is the same, so flipping the film changes nothing you see. Only the label changes. */
+  let filmSide = "1";
+  const FW = { x: 210, y: 120, w: 380, h: 290 };   // film window inside the picture mat
+  const FILM_TOY = { id: "toy-stego", x: 250, y: 170, w: 440, flip: false };
+  function tableTop() {
+    let s = `<rect width="800" height="560" fill="#d8c3a0"/>`;
+    for (let i = 0; i < 14; i++) {
+      const y = 18 + i * 41 + (i % 3) * 6;
+      s += `<path d="M0,${y} C200,${y - 8} 420,${y + 10} 800,${y - 4}" fill="none" stroke="#a7875a" stroke-opacity="${i % 2 ? .18 : .1}" stroke-width="${i % 2 ? 1.5 : 3}"/>`;
+    }
+    return s;
+  }
+  function ceilingReflection() {
+    // what the film bounces back up toward you: ceiling tiles, two ceiling lights, and your own head and shoulders
+    const { x, y, w, h } = FW;
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#b4b8bd"/>`;
+    for (let gx = x + 20; gx < x + w; gx += 95) s += `<path d="M${gx},${y} v${h}" stroke="#9ea3a9" stroke-width="2"/>`;
+    for (let gy = y + 40; gy < y + h; gy += 95) s += `<path d="M${x},${gy} h${w}" stroke="#9ea3a9" stroke-width="2"/>`;
+    s += `<rect x="${x + 20}" y="${y + 40}" width="95" height="190" fill="#fffdf4"/><rect x="${x + 305}" y="${y + 40}" width="75" height="190" fill="#fffdf4"/>`;
+    s += `<g filter="url(#soft-xs)"><ellipse cx="400" cy="${y + 150}" rx="40" ry="48" fill="#3a302b"/><path d="M320,${y + h} C326,${y + 236} 352,${y + 212} 400,${y + 210} C448,${y + 212} 474,${y + 236} 480,${y + h} Z" fill="#2f3b52"/></g>`;
+    return s;
+  }
+  function buildFilmOut() {
+    const F = MATS.film, { x, y, w, h } = FW, b = 34;
+    let s = `<defs><clipPath id="fw"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs>`;
+    s += tableTop() + toySVG(FILM_TOY, null);
+    s += `<g class="sheet">`;
+    s += `<rect x="${x - b + 8}" y="${y - b + 10}" width="${w + 2 * b}" height="${h + 2 * b}" fill="#000" opacity=".18" filter="url(#soft-xs)"/>`;
+    s += `<g clip-path="url(#fw)" style="isolation:isolate"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`;
+    s += `<g opacity="${F.T}">${tableTop()}${toySVG(FILM_TOY, null)}</g>`;
+    s += `<g opacity="${F.R * 0.95}" style="mix-blend-mode:screen">${ceilingReflection()}</g>`;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#5f7184" opacity=".18"/></g>`;
+    s += `<path d="M${x - b},${y - b} h${w + 2 * b} v${h + 2 * b} h-${w + 2 * b} Z M${x},${y} v${h} h${w} v-${h} Z" fill="url(#g-mat)" fill-rule="evenodd" stroke="#bdb8ad"/>`;
+    s += `</g>`;
+    return s;
+  }
+  // The drawing is the same from both sides, so it is drawn once. A flip only changes the label.
+  function renderFilmOut() {
+    if (!$("filmout").firstChild) $("filmout").innerHTML = buildFilmOut();
+    $("filmout").setAttribute("aria-label", `Looking down at the one-way mirror film, out of the box, lying flat on a table over the blue toy dinosaur in a lit classroom. Side ${filmSide} is facing up. Through the film, the toy and table look darker and tinted. The toy's tail sticks out past the film and looks normal. You can also see a faint reflection of the ceiling lights and your own head in the film.`);
+    $("flip-text").textContent = `Side ${filmSide} up`;
+    $("flip-film").setAttribute("aria-label", `Side ${filmSide} is up. Flip the film over.`);
+  }
+  $("flip-film").addEventListener("click", () => {
+    const frame = document.querySelector(".film-frame");
+    const swap = () => { filmSide = filmSide === "1" ? "2" : "1"; renderFilmOut(); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { swap(); return; }
+    if (frame.classList.contains("flipping")) return;
+    frame.classList.add("flipping");
+    setTimeout(swap, 300);
+    setTimeout(() => frame.classList.remove("flipping"), 620);
+  });
+
+  /* ---------- Light controls (Lessons 2 and 8) ---------- */
+  const CONTROLS = {
+    l2: { mats: null, levels: [[1, "On"], [0, "Off"]] },
+    l8: { mats: [["film", "One-way mirror film"], ["glass", "Glass"]], levels: [[0, "Off"], [0.05, "Very dim"], [0.2, "Dim"], [0.5, "Medium"], [1, "Bright"]] }
+  };
+  // Two choices: radio buttons. Five brightness levels: a slider with a label under each stop.
+  const dotFor = k => `<span class="dot" data-dot="${k}" aria-hidden="true"></span>`;
+  const radioRow = (scr, label, k, opts, dot) =>
+    `<fieldset class="ctl-row"><legend class="ctl-label">${dot ? dotFor(k) : ""}${label}</legend><div class="radios">` +
+    opts.map(([v, t]) => `<label class="radio"><input type="radio" name="${scr}-${k}" data-k="${k}" value="${v}"><span>${t}</span></label>`).join("") +
+    `</div></fieldset>`;
+  const sliderRow = (scr, label, k, opts) =>
+    `<div class="ctl-row"><label class="ctl-label" for="${scr}-${k}">${dotFor(k)}${label}<output class="ctl-val" data-out="${k}"></output></label>` +
+    `<input type="range" class="level" id="${scr}-${k}" data-k="${k}" min="0" max="${opts.length - 1}" step="1">` +
+    `<div class="ticks" aria-hidden="true" style="--n:${opts.length}">${opts.map(([, t], i) => `<span style="--i:${i}">${t}</span>`).join("")}</div></div>`;
+  document.querySelectorAll(".controls").forEach(el => {
+    const name = el.dataset.screen, c = CONTROLS[name];
+    const lightRow = (label, k) => c.levels.length > 2 ? sliderRow(name, label, k, c.levels) : radioRow(name, label, k, c.levels, true);
+    el.innerHTML = (c.mats ? radioRow(name, "Between the rooms", "mat", c.mats, false) : "") +
+      lightRow("Room A flashlight", "A") + lightRow("Room B flashlight", "B");
+    const onChange = ev => {
+      const t = ev.target, k = t.dataset && t.dataset.k;
+      if (!k) return;
+      const scr = SCREENS[name];
+      if (k === "mat") scr.mat = t.value;
+      else scr.lv[k] = t.type === "range" ? c.levels[Number(t.value)][0] : Number(t.value);
+      syncControls(); render();
+    };
+    el.addEventListener("input", onChange);
+    el.addEventListener("change", onChange);
+  });
+  function syncControls() {
+    document.querySelectorAll(".controls").forEach(el => {
+      const scr = SCREENS[el.dataset.screen], levels = CONTROLS[el.dataset.screen].levels;
+      el.querySelectorAll("input[type=radio]").forEach(r => {
+        r.checked = r.dataset.k === "mat" ? scr.mat === r.value : String(scr.lv[r.dataset.k]) === r.value;
+      });
+      el.querySelectorAll("input[type=range]").forEach(r => {
+        const i = Math.max(0, levels.findIndex(([v]) => v === scr.lv[r.dataset.k]));
+        r.value = String(i);
+        r.setAttribute("aria-valuetext", levels[i][1]);
+        const out = el.querySelector(`[data-out="${r.dataset.k}"]`);
+        if (out) out.textContent = levels[i][1];
+      });
+      el.querySelectorAll("[data-dot]").forEach(d => d.classList.toggle("on", scr.lv[d.dataset.dot] > 0));
+    });
+  }
+
+  function pick(room) { state.room = room; render(); }
+
+  document.querySelectorAll("#viewer .tabs button").forEach(b => b.addEventListener("click", () => pick(b.dataset.room)));
+  $("open-flap").addEventListener("click", () => { state.open[state.room] = true; render(); });
+  $("close-flap").addEventListener("click", () => { state.open[state.room] = false; render(); $("open-flap").focus(); });
+
+  // Plates on the toy dinosaur, generated along its back
+  const plates = [[36,41,8],[45,34,12],[55,29,15],[65,26,17],[75,25,18],[85,27,16],[95,31,13],[104,37,10],[112,45,7]];
+  document.getElementById("stego-plates").innerHTML = plates.map(([x, y, h]) =>
+    `<path d="M${x - 5},${y + 4} Q${x - 4.5},${y - h * 0.55} ${x + 1},${y - h} Q${x + 5},${y - h * 0.5} ${x + 5.5},${y + 4} Z"/>`
+  ).join("");
+
+  syncControls();
+  render();
+  renderFilmOut();
+
+  /* ---------- Plan a scale model (Lesson 1, Day 1, Activity 5) ----------
+     Students pick a part of the video scene, then choose what would stand in for it in a small model.
+     The shelf is one mixed list with more than one workable choice. Nothing is marked right or wrong here;
+     the class checks plans against the box model on Day 2 (Activity 7). */
+  const VPARTS = [
+    ["student", "The music student"], ["music", "The music you hear"], ["studentRoom", "The room the student is in"],
+    ["furniture", "The furniture"], ["window", "The mirror-window between the rooms"], ["studentLight", "The lights in the student's room"],
+    ["teacher", "The teacher"], ["clothes", "What people are wearing"], ["teacherRoom", "The room the teacher is in"],
+    ["teacherDark", "How dark the teacher's room is"]
+  ];
+  const BOXI = '<path d="M4,9 L13,5 L22,9 L22,20 L13,24 L4,20 Z M4,9 L13,13 L22,9 M13,13 L13,24" fill="#f4f3ef" stroke="#7d7a72" stroke-width="1.3" stroke-linejoin="round"/>';
+  const ICON = {
+    shoebox: BOXI,
+    flashlight: '<rect x="9" y="3" width="8" height="17" rx="1.5" fill="url(#g-metal)" stroke="#6c7279"/><rect x="10" y="1" width="6" height="4" rx="1" fill="#8f959c"/><rect x="8" y="19" width="10" height="4" rx="1" fill="#e3e6e9" stroke="#6c7279"/>',
+    foil: '<path d="M4,8 L10,4 L15,7 L21,5 L22,13 L19,21 L12,22 L5,19 Z" fill="#e4e7ea" stroke="#8b9298"/><path d="M8,9 L13,13 L18,9 M10,17 L14,13" fill="none" stroke="#ffffff" stroke-width="1.2"/>',
+    figure: '<circle cx="13" cy="7" r="4" fill="#f1cfae" stroke="#9a7a5c"/><path d="M7,23 L8,14 Q13,11 18,14 L19,23 Z" fill="#a9c1e8" stroke="#56709c"/>',
+    clearPlastic: '<rect x="5" y="4" width="16" height="18" rx="1" fill="#eef7ff" stroke="#9fb4c6"/><path d="M8,18 L17,7 M11,20 L18,12" stroke="#ffffff" stroke-width="1.5"/>',
+    cerealBox: '<rect x="7" y="3" width="12" height="20" rx="1" fill="#f6e3b4" stroke="#9a7b3c"/><path d="M7,9 H19" stroke="#d9a441" stroke-width="2"/><circle cx="13" cy="15" r="2.5" fill="#f9f0d8" stroke="#9a7b3c"/>',
+    blackPaper: '<path d="M6,4 H17 L21,8 V22 H6 Z" fill="#d4d7dc" stroke="#3b3f45"/><path d="M17,4 V8 H21" fill="#eef0f2" stroke="#3b3f45"/><path d="M8,12 L14,6 M8,17 L19,9 M10,21 L19,14" stroke="#3b3f45" stroke-width="1"/>',
+    film: '<rect x="5" y="4" width="16" height="18" rx="1" fill="#b7c5d3" stroke="#56677a"/><path d="M8,18 L17,7" stroke="#eef3f8" stroke-width="1.5"/>',
+    toyAnimal: '<use href="#toy-elephant" x="2" y="5" width="22" height="17"/>',
+    mirror: '<rect x="5" y="4" width="16" height="18" rx="1" fill="url(#g-metal)" stroke="#6c7279"/><path d="M8,17 L16,7" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.5"/>',
+    phoneLight: '<rect x="8" y="3" width="10" height="20" rx="2" fill="#eef1f4" stroke="#6c7279"/><circle cx="13" cy="7" r="1.8" fill="#ffe9a8" stroke="#b8962a"/>',
+    cutout: '<circle cx="13" cy="7" r="4" fill="#ffffff" stroke="#7d7a72" stroke-dasharray="2 1.5"/><path d="M7,23 L8,14 Q13,11 18,14 L19,23 Z" fill="#ffffff" stroke="#7d7a72" stroke-dasharray="2 1.5"/>',
+    speaker: '<rect x="7" y="3" width="12" height="20" rx="2" fill="#eceef1" stroke="#6c7279"/><circle cx="13" cy="16" r="4" fill="#ffffff" stroke="#6c7279"/><circle cx="13" cy="8" r="2" fill="#ffffff" stroke="#6c7279"/>',
+    tape: '<circle cx="13" cy="13" r="9" fill="url(#g-tape)" stroke="#6f757b"/><circle cx="13" cy="13" r="4" fill="#f4f3ef" stroke="#6f757b"/>',
+    waxPaper: '<rect x="5" y="5" width="16" height="16" rx="1" fill="#f7f3e6" stroke="#b9b29c"/><path d="M8,10 H18 M8,14 H16" stroke="#e3dcc4" stroke-width="1.5"/>',
+    fabric: '<path d="M4,7 Q9,4 13,7 T22,7 V20 Q17,23 13,20 T4,20 Z" fill="#f2d0d5" stroke="#a8707a"/>',
+    lamp: '<path d="M8,4 H18 L21,12 H5 Z" fill="#fff3c4" stroke="#b8962a"/><path d="M13,12 V20 M8,22 H18" stroke="#6c7279" stroke-width="2" stroke-linecap="round"/>',
+    cardboard: '<rect x="3" y="7" width="20" height="13" rx="1" fill="#e8d3ad" stroke="#9a7b3c"/><path d="M3,11 H23 M3,15 H23" stroke="#c9ae7e" stroke-width=".8"/>'
+  };
+  const STUFF = [
+    ["shoebox", "Shoebox"], ["flashlight", "Flashlight"], ["foil", "Aluminum foil"], ["figure", "Small toy figure"],
+    ["clearPlastic", "Clear plastic sheet"], ["cerealBox", "Cereal box"], ["blackPaper", "Black paper"], ["film", "One-way mirror film"],
+    ["toyAnimal", "Toy animal"], ["mirror", "Small mirror"], ["phoneLight", "Phone flashlight"], ["cutout", "Paper cutout of a person"],
+    ["speaker", "Small speaker"], ["tape", "Tape"], ["waxPaper", "Wax paper"], ["fabric", "Scrap of fabric"],
+    ["lamp", "Desk lamp"], ["cardboard", "Piece of cardboard"]
+  ];
+  const STUFF_NAME = Object.fromEntries(STUFF);
+  const plan = {};   // video part id -> { kind: "stuff", id } | { kind: "own", text } | { kind: "out" }
+  let activePart = VPARTS[0][0];
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const partName = id => VPARTS.find(([k]) => k === id)[1];
+  const lower = t => t[0].toLowerCase() + t.slice(1);
+  const pickText = c => !c ? "" : c.kind === "out" ? "Left out" : c.kind === "own" ? c.text : STUFF_NAME[c.id];
+
+  $("vparts").innerHTML = VPARTS.map(([k, t]) =>
+    `<div class="vpart" data-vp="${k}"><button type="button" class="vp-main" aria-pressed="false"><span class="vp-name">${t}</span><span class="vp-pick">Not planned yet</span></button>` +
+    `<button type="button" class="vp-out" aria-pressed="false" aria-label="Leave ${lower(t)} out of my model">Leave it out</button></div>`).join("");
+  $("stuff").innerHTML = STUFF.map(([k, t]) =>
+    `<button type="button" class="thing" data-thing="${k}" aria-pressed="false"><svg class="ico" viewBox="0 0 26 26" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join("");
+
+  function nextOpen(from) {
+    const i = VPARTS.findIndex(([k]) => k === from);
+    for (let n = 1; n < VPARTS.length; n++) {
+      const k = VPARTS[(i + n) % VPARTS.length][0];
+      if (!plan[k]) return k;
+    }
+    return null;
+  }
+  function choose(choice) {
+    const part = activePart;
+    plan[part] = choice;
+    const next = nextOpen(part);
+    if (next) activePart = next;
+    $("plan-live").textContent = `${partName(part)}: ${pickText(choice)}. ` +
+      (next ? `Next: ${lower(partName(next))}.` : "Every part has a plan. Tap a part to change it.");
+    $("own-text").value = "";
+    renderPlan();
+  }
+
+  function renderPlan() {
+    $("shelf-for").textContent = lower(partName(activePart));
+    document.querySelectorAll(".vpart").forEach(card => {
+      const c = plan[card.dataset.vp], on = card.dataset.vp === activePart;
+      card.classList.toggle("active", on);
+      card.classList.toggle("planned", !!c);
+      card.querySelector(".vp-main").setAttribute("aria-pressed", String(on));
+      card.querySelector(".vp-out").setAttribute("aria-pressed", String(!!c && c.kind === "out"));
+      card.querySelector(".vp-pick").textContent = !c ? "Not planned yet" : c.kind === "out" ? "Left out" : "Use: " + pickText(c);
+    });
+    const cur = plan[activePart];
+    document.querySelectorAll(".thing[data-thing]").forEach(b =>
+      b.setAttribute("aria-pressed", String(!!cur && cur.kind === "stuff" && cur.id === b.dataset.thing)));
+    const rows = VPARTS.filter(([k]) => plan[k]);
+    $("plan-body").innerHTML = rows.map(([k, t]) =>
+      `<tr><th scope="row">${t}</th><td${plan[k].kind === "out" ? ' class="muted"' : ""}>${esc(pickText(plan[k]))}</td></tr>`).join("");
+    $("plan-table").hidden = !rows.length;
+    $("plan-empty").hidden = !!rows.length;
+    $("plan-reset").hidden = !rows.length;
+    renderMap();
+  }
+
+  $("vparts").addEventListener("click", ev => {
+    const card = ev.target.closest(".vpart");
+    if (!card) return;
+    const k = card.dataset.vp;
+    if (ev.target.closest(".vp-out")) {
+      if (plan[k] && plan[k].kind === "out") {   // tap again to undo
+        delete plan[k];
+        activePart = k;
+        $("plan-live").textContent = `${partName(k)}: not planned yet.`;
+        renderPlan();
+      } else { activePart = k; choose({ kind: "out" }); }
+      return;
+    }
+    activePart = k;
+    $("plan-live").textContent = "";
+    renderPlan();
+  });
+  $("stuff").addEventListener("click", ev => {
+    const b = ev.target.closest(".thing");
+    if (!b) return;
+    const cur = plan[activePart];
+    if (cur && cur.kind === "stuff" && cur.id === b.dataset.thing) {   // tap again to undo
+      delete plan[activePart];
+      $("plan-live").textContent = `${partName(activePart)}: not planned yet.`;
+      renderPlan();
+    } else choose({ kind: "stuff", id: b.dataset.thing });
+  });
+  const useOwn = () => {
+    const t = $("own-text").value.trim();
+    if (t) choose({ kind: "own", text: t });
+    else $("own-text").focus();
+  };
+  $("own-use").addEventListener("click", useOwn);
+  $("own-text").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); useOwn(); } });
+  $("plan-reset").addEventListener("click", () => {
+    Object.keys(plan).forEach(k => delete plan[k]);
+    activePart = VPARTS[0][0];
+    $("plan-live").textContent = "Plan cleared.";
+    renderPlan();
+  });
+
+  /* ---------- Match the box model to the video (Lesson 1, Day 2, Activity 7) ---------- */
+  const BOX_MODEL = {
+    student: "Blue toy dinosaur in Room A", teacher: "Toy animals in Room B",
+    studentRoom: "Room A box", teacherRoom: "Room B box",
+    window: "One-way mirror film in a picture mat, between the boxes",
+    studentLight: "Flashlight in the top of Room A", teacherDark: "No light inside Room B"
+  };
+  function renderMap() {
+    const yours = k => plan[k] ? `<td${plan[k].kind === "out" ? ' class="muted"' : ""}>${esc(pickText(plan[k]))}</td>` : `<td class="muted">–</td>`;
+    let h = VPARTS.map(([k, t]) =>
+      `<tr><th scope="row">${t}</th>${BOX_MODEL[k] ? `<td>${BOX_MODEL[k]}</td>` : `<td class="muted">Not in the box model</td>`}${yours(k)}</tr>`).join("");
+    h += `<tr><th scope="row" class="muted">Not in the video</th><td>Viewing holes at each end</td><td class="muted">–</td></tr>`;
+    h += `<tr><th scope="row" class="muted">Not in the video</th><td>Tape on the seams</td><td class="muted">–</td></tr>`;
+    $("map-body").innerHTML = h;
+    $("map-note").textContent = Object.keys(plan).length
+      ? "Your plan comes from the L1 · Day 1 tab."
+      : "If you make a plan on the L1 · Day 1 tab, it shows here until you close or reload this page.";
+  }
+
+  /* ---------- Screens ---------- */
+  const TAGS = { plan: "Lesson 1 · Day 1", look: "Lesson 1 · Day 2", l2: "Lesson 2 · Day 1", l8: "Lesson 8 · Day 1" };
+  function showScreen() {
+    const h = location.hash.slice(1);
+    const name = TAGS[h] ? h : "plan";
+    Object.keys(TAGS).forEach(k => {
+      $("screen-" + k).hidden = k !== name;
+      $("nav-" + k).toggleAttribute("aria-current", false);
+    });
+    $("nav-" + name).setAttribute("aria-current", "page");
+    if (SCREENS[name]) {
+      state = SCREENS[name];
+      document.querySelector(`.viewer-slot[data-screen="${name}"]`).appendChild($("viewer"));
+      render();
+    }
+  }
+  window.addEventListener("hashchange", showScreen);
+  showScreen();
+  renderPlan();
+})();
+</script>

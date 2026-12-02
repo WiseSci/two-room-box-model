@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Box Model Build Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one column workshop sheet. Materials first, then the eight stages as one list; the open stage shows its drawing and steps in place. Light-only, same look as the student lab. */
+:root {
+  color-scheme: light;
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --surface-2: #e3e8ee;
+  --ink: #17202c;
+  --ink-soft: #4b5667;
+  --line: #cdd5df;
+  --box-line: #8a94a3;
+  --accent: #1f4fae;
+  --accent-ink: #ffffff;
+  --accent-soft: #dbe5fa;
+  --done: #1d7a4f;
+  --art-bg: #dfe4e9;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 18px;
+}
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; }
+.top h1 { margin: 0; font-size: 1.55rem; line-height: 1.15; text-wrap: balance; }
+.lesson-tag { margin: 2px 0 0; font-size: .9rem; color: var(--ink-soft); font-weight: 700; letter-spacing: .02em; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.facts li { font-size: .85rem; padding: 4px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-soft); }
+.facts b { color: var(--ink); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.card > h2 { margin: 0 0 10px; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
+
+/* checkboxes: outlined, light fill */
+.check { display: flex; gap: 9px; align-items: flex-start; font-size: .94rem; cursor: pointer; }
+.check input {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 1px 0 0; flex: none; cursor: pointer;
+  border: 2px solid var(--box-line); border-radius: 5px; background: #ffffff;
+}
+.check input:checked {
+  border-color: var(--done); background: #e6f4ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231d7a4f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat;
+}
+.check input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.mats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 28px; }
+.mats h3 { margin: 0 0 8px; font-size: .95rem; }
+.mats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+
+.stages-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.stages-head h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
+.progress { margin: 0; font-size: .9rem; color: var(--ink-soft); }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stage { border-radius: 12px; background: var(--surface-2); border: 1.5px solid transparent; }
+.stage.open { background: var(--surface); border-color: var(--accent); }
+.stage-btn {
+  width: 100%; font: inherit; text-align: left; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px 12px; min-height: 52px; border: 0; background: transparent; color: var(--ink); cursor: pointer; border-radius: 12px;
+}
+.stage-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.stage-btn .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--surface); border: 2px solid var(--line); color: var(--ink-soft); }
+.stage.open .stage-btn .n { border-color: var(--accent); color: var(--accent); }
+.stage.done .stage-btn .n { background: #e6f4ec; border-color: var(--done); color: var(--done); }
+.stage-btn .t { font-weight: 700; font-size: 1.02rem; }
+.stage-btn .s { display: block; font-weight: 400; font-size: .82rem; color: var(--ink-soft); }
+.stage-btn .chev { color: var(--ink-soft); transition: transform .2s; }
+.stage.open .chev { transform: rotate(180deg); }
+.stage-body { padding: 0 14px 14px; display: grid; gap: 14px; }
+.stage-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.art { background: var(--art-bg); border-radius: 10px; overflow: hidden; }
+.art svg { display: block; width: 100%; height: auto; }
+.art .lbl { font-family: var(--font-body); font-size: 12.5px; fill: #2f3846; }
+.art .mat-l { font-family: var(--font-body); font-size: 12.5px; font-weight: 700; fill: #17202c; }
+.art .dimt { font-family: var(--font-body); font-size: 12.5px; font-weight: 700; fill: #1f4fae; }
+.art .dim { stroke: #1f4fae; stroke-width: 1.4; fill: none; marker-start: url(#arr); marker-end: url(#arr); }
+.art .lead { stroke: #2f3846; stroke-width: 1; fill: none; opacity: .7; }
+.art .room { font-family: var(--font-body); font-size: 16px; font-weight: 700; fill: #26407e; }
+.need { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.need li { font-size: .82rem; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink); }
+.need-h { margin: 0 0 6px; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); }
+.how { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.how li::marker { font-weight: 700; color: var(--ink-soft); }
+.note { margin: 0; font-size: .92rem; color: var(--ink-soft); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.note b { color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 12px; }
+.btn { font: inherit; font-weight: 700; font-size: .95rem; padding: 9px 18px; min-height: 44px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent-soft); border: 2px solid var(--accent); color: var(--accent); }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.credit { font-size: .8rem; color: var(--ink-soft); max-width: 100ch; }
+.credit p { margin: 0 0 4px; }
+.credit a { color: inherit; }
+
+@media (max-width: 860px) {
+  .stage-grid { grid-template-columns: minmax(0, 1fr); }
+  .mats { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .top h1 { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .stage-btn .chev { transition: none; } }
+</style>
+
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 Z" fill="#1f4fae"/></marker>
+    <pattern id="corr-v" width="6" height="6" patternUnits="userSpaceOnUse"><line x1="0.5" y1="0" x2="0.5" y2="6" stroke="#000" stroke-opacity="0.07"/></pattern>
+    <pattern id="zebra" width="9" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><rect width="9" height="40" fill="#f1efe9"/><rect width="4" height="40" fill="#1d1d1f"/></pattern>
+    <linearGradient id="g-tape" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d9399"/><stop offset="0.5" stop-color="#b8bec4"/><stop offset="1" stop-color="#8a9096"/></linearGradient>
+    <linearGradient id="g-tape-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d9399"/><stop offset="0.5" stop-color="#b8bec4"/><stop offset="1" stop-color="#8a9096"/></linearGradient>
+    <linearGradient id="g-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d838a"/><stop offset="0.35" stop-color="#e6e9ec"/><stop offset="1" stop-color="#6c7279"/></linearGradient>
+    <linearGradient id="g-mat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f5f0"/><stop offset="1" stop-color="#ddd9cf"/></linearGradient>
+    <linearGradient id="g-film" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9bccd"/><stop offset="0.5" stop-color="#7d92a6"/><stop offset="1" stop-color="#9fb2c3"/></linearGradient>
+    <linearGradient id="g-boxfront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f7f3"/><stop offset="1" stop-color="#e2e2dc"/></linearGradient>
+    <linearGradient id="g-in-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b38f62"/><stop offset="1" stop-color="#c9a374"/></linearGradient>
+    <linearGradient id="g-in-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a273"/><stop offset="1" stop-color="#dcb684"/></linearGradient>
+    <linearGradient id="g-in-side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a7835a"/><stop offset="1" stop-color="#b8946a"/></linearGradient>
+    <linearGradient id="g-stego" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8bff"/><stop offset="0.45" stop-color="#2a4fe0"/><stop offset="1" stop-color="#132a8f"/></linearGradient>
+    <linearGradient id="g-plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fe0cb"/><stop offset="1" stop-color="#1c8b95"/></linearGradient>
+    <linearGradient id="g-ele" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9da3a8"/><stop offset="1" stop-color="#5f656b"/></linearGradient>
+
+    <symbol id="toy-stego" viewBox="0 0 136 84">
+      <rect x="55" y="58" width="8" height="18" rx="2" fill="#10247a"/>
+      <rect x="82" y="58" width="9" height="19" rx="2" fill="#10247a"/>
+      <g fill="url(#g-plate)">
+        <path d="M31,45 Q31.5,36.6 37,33 Q41,37 41.5,45 Z"/><path d="M40,38 Q40.5,27.4 46,22 Q50,28 50.5,38 Z"/><path d="M50,33 Q50.5,20.8 56,14 Q60,21.5 60.5,33 Z"/>
+        <path d="M60,30 Q60.5,16.7 66,9 Q70,17.5 70.5,30 Z"/><path d="M70,29 Q70.5,15.1 76,7 Q80,16 80.5,29 Z"/><path d="M80,31 Q80.5,18.2 86,11 Q90,19 90.5,31 Z"/>
+        <path d="M90,35 Q90.5,23.85 96,18 Q100,24.5 100.5,35 Z"/><path d="M99,41 Q99.5,31.5 105,27 Q109,32 109.5,41 Z"/><path d="M107,49 Q107.5,41.15 113,38 Q117,41.5 117.5,49 Z"/>
+      </g>
+      <path fill="url(#g-stego)" d="M7,58 C5,54 9,50 15,50 C21,50 25,48 29,44 C39,30 57,22 75,24 C93,26 107,38 115,50 C119,56 124,60 129,62 L128,65 C120,65 110,62 102,60 L101,62 L102,79 L92,79 L90,64 C80,66 70,66 62,64 L51,62 L51,77 L42,77 L41,61 C36,59 32,57 28,56 C24,58 20,62 14,62 C10,62 7,61 7,58 Z"/>
+      <path fill="#d8f3ff" d="M118,57 L125,45 L122,58 Z M123,60 L132,51 L127,61 Z"/>
+      <circle cx="13.5" cy="54" r="1.3" fill="#0b1440"/>
+    </symbol>
+    <symbol id="toy-elephant" viewBox="0 0 130 100">
+      <g transform="translate(130,0) scale(-1,1)">
+        <rect x="30" y="56" width="12" height="40" rx="3" fill="#4d5257"/><rect x="72" y="56" width="12" height="40" rx="3" fill="#4d5257"/>
+        <ellipse cx="58" cy="50" rx="40" ry="28" fill="url(#g-ele)"/>
+        <rect x="40" y="60" width="13" height="38" rx="3" fill="#6a7076"/><rect x="82" y="60" width="13" height="38" rx="3" fill="#6a7076"/>
+        <circle cx="98" cy="40" r="19" fill="url(#g-ele)"/>
+        <path d="M108,46 C117,56 117,72 113,92 L104,92 C108,74 106,61 100,53 Z" fill="#7b8186"/>
+        <ellipse cx="87" cy="43" rx="11" ry="16" fill="#80868b"/>
+        <circle cx="104" cy="35" r="1.6" fill="#222"/>
+      </g>
+    </symbol>
+    <symbol id="toy-zebra" viewBox="0 0 120 110">
+      <g stroke="#1d1d1f" stroke-width="5.5" stroke-linecap="round" fill="none">
+        <path d="M45,62 L44,104"/><path d="M53,64 L55,104"/><path d="M83,62 L85,104"/><path d="M91,60 L95,104"/>
+      </g>
+      <ellipse cx="68" cy="54" rx="32" ry="15" fill="url(#zebra)"/>
+      <path d="M44,52 C37,42 33,30 31,20 L43,16 C45,28 49,38 56,46 Z" fill="url(#zebra)"/>
+      <path d="M31,20 C27,14 22,14 19,18 L11,34 C10,38 14,40 17,37 L29,27 C35,27 41,23 43,16 Z" fill="url(#zebra)"/>
+      <path d="M33,14 L35,5 L39,13 Z M38,13 L41,5 L43,14 Z" fill="#1d1d1f"/>
+    </symbol>
+    <!-- box cutter, pointing right, about 60 x 16 -->
+    <symbol id="cutter" viewBox="0 0 60 16">
+      <rect x="0" y="3" width="42" height="11" rx="4" fill="#e2a321" stroke="#9a6d10"/>
+      <rect x="6" y="6" width="26" height="5" rx="2" fill="#3e444b"/>
+      <path d="M42,5 L58,8 L42,12 Z" fill="#cfd4d9" stroke="#6c7279" stroke-width=".8"/>
+    </symbol>
+    <!-- pencil, pointing right, about 60 x 10 -->
+    <symbol id="pencil" viewBox="0 0 60 10">
+      <rect x="0" y="1" width="8" height="8" fill="#e9a3a3"/><rect x="8" y="1" width="4" height="8" fill="#b9bec4"/>
+      <rect x="12" y="1" width="36" height="8" fill="#f2c230"/>
+      <path d="M48,1 L58,5 L48,9 Z" fill="#e8cfa6"/><path d="M55,3.8 L58,5 L55,6.2 Z" fill="#333"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Box Model Build Guide</h1>
+      <p class="lesson-tag">Unit 6.1 Light &amp; Matter · Lesson 1 · Teacher prep before Day 2</p>
+    </div>
+    <ul class="facts">
+      <li><b>About 20 min</b> per model</li>
+      <li><b>6 models</b> for a class set</li>
+      <li>Hide them until <b>Day 2</b></li>
+    </ul>
+  </header>
+
+  <section class="card" aria-labelledby="mats-h">
+    <h2 id="mats-h">Materials</h2>
+    <div class="mats">
+      <div>
+        <h3>For each box model</h3>
+        <ul>
+          <li><label class="check"><input type="checkbox" id="m1"> 2 bankers boxes with lids</label></li>
+          <li><label class="check"><input type="checkbox" id="m2"> 2 picture frame mats, 8 × 10 in</label></li>
+          <li><label class="check"><input type="checkbox" id="m3"> 2 small binder clips</label></li>
+          <li><label class="check"><input type="checkbox" id="m4"> 2 or more toys, at least 5 in tall</label></li>
+          <li><label class="check"><input type="checkbox" id="m5"> 1 cylindrical flashlight that zooms and dims</label></li>
+          <li><label class="check"><input type="checkbox" id="m6"> Removable mounting putty</label></li>
+        </ul>
+      </div>
+      <div>
+        <h3>For the whole class set</h3>
+        <ul>
+          <li><label class="check"><input type="checkbox" id="m7"> Box cutter</label></li>
+          <li><label class="check"><input type="checkbox" id="m8"> Roll of duct tape</label></li>
+          <li><label class="check"><input type="checkbox" id="m9"> One-way mirror film, cut 8 × 10 in per model</label></li>
+          <li><label class="check"><input type="checkbox" id="m10"> Pencil or pen, and a black marker</label></li>
+          <li><label class="check"><input type="checkbox" id="m11"> Ruler and spare cardboard (optional)</label></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="stages-h">
+    <div class="stages-head">
+      <h2 id="stages-h">Build stages</h2>
+      <p class="progress" id="progress">0 of 8 stages done</p>
+    </div>
+    <ol class="stages" id="stages"></ol>
+  </section>
+
+  <footer class="credit">
+    <p>Adapted from the <a href="https://www.openscied.org" target="_blank" rel="noopener">OpenSciEd</a> Unit 6.1 Light &amp; Matter Lesson 1 Teacher Reference, Box Model Assembly Instructions, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    <p>This version groups the 15 steps into eight stages and rewords them. It is independent and is not endorsed by OpenSciEd. Checkboxes are for your own tracking and are not saved.</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+
+  // drawing helpers. M() labels a material in bold; L() is a plain note.
+  const M = (x, y, t, a) => `<text class="mat-l" x="${x}" y="${y}"${a ? ` text-anchor="${a}"` : ""}>${t}</text>`;
+  const L = (x, y, t, a) => `<text class="lbl" x="${x}" y="${y}"${a ? ` text-anchor="${a}"` : ""}>${t}</text>`;
+  const D = (x, y, t, a) => `<text class="dimt" x="${x}" y="${y}"${a ? ` text-anchor="${a}"` : ""}>${t}</text>`;
+  const lead = d => `<path class="lead" d="${d}"/><circle cx="${d.split(/[ML, ]+/).filter(Boolean)[0]}" cy="${d.split(/[ML, ]+/).filter(Boolean)[1]}" r="2.2" fill="#2f3846"/>`;
+  const dim = (x1, y1, x2, y2) => `<line class="dim" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  const pin = (x, y1, y2) => `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#2c4f8c" stroke-width="1.5"/><line x1="${x + 4}" y1="${y1}" x2="${x + 4}" y2="${y2}" stroke="#2c4f8c" stroke-width="1.5"/>`;
+  const flashlight = (x, y, h) => `<rect x="${x - 7}" y="${y}" width="14" height="${h}" rx="2" fill="url(#g-metal)"/>` +
+    `<rect x="${x - 7}" y="${y + 12}" width="14" height="2" fill="#5b6168"/><rect x="${x - 7}" y="${y + 17}" width="14" height="2" fill="#5b6168"/><rect x="${x - 7}" y="${y + 22}" width="14" height="2" fill="#5b6168"/>` +
+    `<rect x="${x - 5}" y="${y - 8}" width="10" height="9" rx="2" fill="#3e444b"/>`;
+  const lidTop = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#f2f1ec" stroke="#b9b8b0"/>` +
+    `<rect x="${x + 8}" y="${y + 8}" width="${w - 16}" height="${h - 16}" fill="#d2b083"/><rect x="${x + 8}" y="${y + 8}" width="${w - 16}" height="${h - 16}" fill="url(#corr-v)"/>`;
+  const clip = x => `<g><rect x="${x}" y="0" width="20" height="12" rx="2" fill="#1f2226"/><path d="M${x + 3},0 C${x},-10 ${x + 8},-12 ${x + 10},-6 M${x + 17},0 C${x + 20},-10 ${x + 12},-12 ${x + 10},-6" stroke="#9aa1a8" stroke-width="2" fill="none"/></g>`;
+
+  const ART = [
+    // 1 Assemble the boxes
+    `<ellipse cx="200" cy="262" rx="160" ry="9" fill="#000" opacity=".1"/>
+     <polygon points="70,120 130,82 330,82 270,120" fill="#f4f3ef" stroke="#b9b8b0"/>
+     <polygon points="80,117 133,86 322,86 268,117" fill="#a7835a"/>
+     <rect x="70" y="120" width="200" height="135" fill="url(#g-boxfront)" stroke="#b9b8b0"/>
+     ${pin(82, 120, 255)}
+     <rect x="120" y="150" width="110" height="80" fill="none" stroke="#3a3f47"/>
+     <polygon points="270,120 330,82 330,217 270,255" fill="#e7e6e0" stroke="#b9b8b0"/>
+     <path d="M291,148 C291,141 309,130 309,137 L309,150 C309,157 291,168 291,161 Z" fill="#c9c7bf" stroke="#8f8d86"/>
+     <polygon points="282,138 318,116 318,152 282,174" fill="url(#g-tape)" opacity=".95"/>
+     ${lead("M312,140 L360,140")}${M(364, 136, "Duct tape")}${L(364, 151, "over the handle holes")}
+     ${lead("M170,190 L170,282")}${M(178, 290, "Bankers box")}
+     <polygon points="330,258 470,258 492,236 352,236" fill="#f6f6f2" stroke="#b9b8b0"/>
+     <rect x="330" y="258" width="140" height="10" fill="#e9e9e3" stroke="#b9b8b0"/>
+     ${lead("M420,246 L440,212")}${M(444, 208, "Lid")}${L(444, 223, "(set aside)")}
+     ${L(70, 34, "Fold each box by the directions printed on it.")}${L(70, 50, "Make 2 boxes for each model.")}`,
+
+    // 2 Cut a window in each lid
+    `${lidTop(90, 40, 300, 240)}
+     <rect x="140" y="112" width="200" height="160" fill="url(#g-mat)" stroke="#b9b4a8"/>
+     <rect x="180" y="152" width="120" height="80" fill="#d2b083" stroke="#2b2b2b" stroke-width="1.6" stroke-dasharray="6 4"/>
+     <use href="#pencil" x="128" y="138" width="56" height="10" transform="rotate(25 184 150)"/>
+     <use href="#cutter" x="246" y="222" width="58" height="16" transform="rotate(-20 304 230)"/>
+     ${dim(99, 100, 139, 100)}${D(119, 94, "2.5 in", "middle")}
+     ${dim(341, 100, 381, 100)}${D(361, 94, "2.5 in", "middle")}
+     ${dim(99, 78, 179, 78)}${D(139, 72, "4.25–4.5 in", "middle")}
+     ${lead("M150,142 L70,170")}${M(66, 166, "Pencil", "end")}${L(66, 181, "trace inside", "end")}${L(66, 195, "edge of mat", "end")}
+     ${lead("M300,226 L400,200")}${M(404, 196, "Box cutter")}${L(404, 211, "cut out the")}${L(404, 225, "traced window")}
+     ${lead("M330,262 L400,262")}${M(404, 258, "Picture frame")}${M(404, 273, "mat")}${L(404, 288, "flush with long side")}
+     ${M(90, 30, "Lid")}${L(114, 30, "inside facing up")}`,
+
+    // 3 Make the one-way mirror
+    `<rect x="36" y="128" width="170" height="120" fill="url(#g-mat)" stroke="#b9b4a8"/>
+     <rect x="66" y="152" width="110" height="72" fill="#c9c3b6"/>
+     <rect x="60" y="106" width="170" height="120" fill="url(#g-film)" opacity=".92" stroke="#6f8397"/>
+     <path d="M80,210 L150,120 M110,214 L170,140" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+     <path d="M84,84 h170 v120 h-170 Z M114,108 v72 h110 v-72 Z" fill="url(#g-mat)" fill-rule="evenodd" stroke="#b9b4a8"/>
+     ${lead("M240,92 L262,64")}${M(266, 60, "Picture frame mat")}
+     ${lead("M50,240 L50,272")}${M(20, 286, "Picture frame mat")}
+     ${lead("M96,112 L60,46")}${M(20, 34, "One-way mirror film")}${L(160, 34, "(keep plastic layer on)")}
+     <path d="M270,170 L296,170 M290,164 L296,170 L290,176" stroke="#4b5667" stroke-width="2" fill="none" stroke-linecap="round"/>
+     <rect x="310" y="112" width="170" height="114" fill="url(#g-mat)" stroke="#b9b4a8"/>
+     <rect x="340" y="134" width="110" height="70" fill="url(#g-film)"/>
+     <path d="M352,198 L414,138" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+     <rect x="306" y="104" width="178" height="15" fill="url(#g-tape-v)"/>
+     <g transform="translate(0,220)">${clip(340)}${clip(430)}</g>
+     ${M(484, 84, "Duct tape", "end")}${L(484, 98, "hinge on one long edge", "end")}
+     ${lead("M440,232 L440,256")}${M(470, 270, "Binder clips", "end")}${L(470, 285, "on the open edge", "end")}`,
+
+    // 4 Slide-in frame and joined lids
+    `${lidTop(90, 30, 300, 240)}
+     <rect x="180" y="142" width="120" height="80" fill="#3a2f25"/>
+     <rect x="142" y="102" width="196" height="160" fill="url(#g-mat)" stroke="#b9b4a8" opacity=".96"/>
+     <rect x="182" y="142" width="116" height="80" fill="url(#g-film)"/>
+     <rect x="126" y="102" width="14" height="164" fill="#b48a58" stroke="#8a6640"/>
+     <rect x="340" y="102" width="14" height="164" fill="#b48a58" stroke="#8a6640"/>
+     <rect x="126" y="88" width="228" height="14" fill="#b48a58" stroke="#8a6640"/>
+     <g fill="url(#g-tape)"><rect x="122" y="140" width="22" height="10"/><rect x="122" y="220" width="22" height="10"/><rect x="336" y="140" width="22" height="10"/><rect x="336" y="220" width="22" height="10"/><rect x="180" y="84" width="10" height="22"/><rect x="290" y="84" width="10" height="22"/></g>
+     <path d="M240,296 L240,270 M233,277 L240,270 L247,277" stroke="#1f4fae" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+     ${D(250, 292, "Mirror slides in here")}
+     ${lead("M354,108 L404,84")}${M(408, 80, "Cardboard strips")}${L(408, 95, "from the lid cut-outs")}
+     ${lead("M347,225 L404,240")}${M(408, 236, "Duct tape")}${L(408, 251, "holds strips down")}
+     ${lead("M240,182 L404,160")}${M(408, 156, "Mirror frame")}${L(408, 171, "from stage 3")}
+     ${M(90, 20, "Lid")}${L(114, 20, "top side up")}`,
+
+    // 5 Viewing holes
+    `<rect x="40" y="40" width="270" height="216" fill="url(#g-boxfront)" stroke="#b9b8b0"/>
+     <rect x="40" y="40" width="270" height="216" fill="url(#corr-v)" opacity=".4"/>
+     <path d="M163,136 L163,160 L187,160 L187,136" fill="none" stroke="#2b2b2b" stroke-width="1.8"/>
+     <line x1="163" y1="136" x2="187" y2="136" stroke="#9a978f" stroke-dasharray="3 3"/>
+     <use href="#cutter" x="186" y="160" width="50" height="14" transform="rotate(-30 186 167)"/>
+     ${dim(42, 236, 174, 236)}${D(108, 230, "7.5 in", "middle")}
+     ${dim(70, 42, 70, 147)}${D(76, 98, "6 in")}
+     ${M(40, 30, "Bankers box")}${L(132, 30, "(bottom panel)")}
+     ${lead("M232,150 L262,186")}${M(266, 196, "Box cutter")}
+     ${lead("M188,146 L346,118")}
+     <circle cx="410" cy="128" r="62" fill="#f3f2ee" stroke="#b9b8b0"/>
+     <rect x="390" y="118" width="40" height="40" fill="#2a1d12"/>
+     <polygon points="390,118 430,118 442,84 402,84" fill="#efeee9" stroke="#8f8d86"/>
+     <polygon points="398,94 438,94 442,84 402,84" fill="url(#g-tape)"/>
+     ${lead("M438,90 L484,54")}${M(516, 46, "Duct tape", "end")}
+     ${M(410, 212, "Flap", "middle")}${L(410, 227, "cut 3 sides, 1 to 1.5 in", "middle")}${L(410, 242, "fold it out, add a tape tab", "middle")}`,
+
+    // 6 Flashlight hole
+    `<ellipse cx="200" cy="268" rx="160" ry="9" fill="#000" opacity=".1"/>
+     <polygon points="50,140 120,96 340,96 270,140" fill="#f6f6f2" stroke="#b9b8b0"/>
+     <rect x="50" y="140" width="220" height="122" fill="url(#g-boxfront)" stroke="#b9b8b0"/>
+     <polygon points="270,140 340,96 340,218 270,262" fill="#e7e6e0" stroke="#b9b8b0"/>
+     ${pin(60, 140, 262)}
+     <text class="room" x="110" y="190">Room A</text>
+     <ellipse cx="195" cy="118" rx="8" ry="3.5" fill="#2a1d12"/>
+     ${flashlight(195, 62, 58)}
+     ${dim(160, 139, 190, 120)}${dim(200, 116, 230, 97)}
+     ${D(150, 128, "5 in", "end")}${D(238, 102, "5 in")}
+     ${lead("M202,72 L246,50")}${M(250, 46, "Flashlight")}${L(250, 61, "switch end sticks out the top")}
+     ${lead("M150,214 L150,282")}${M(158, 290, "Room A box")}${L(250, 290, "labeled with black marker")}
+     <g transform="translate(386,176)">
+       <polygon points="0,30 28,12 100,12 72,30" fill="#f6f6f2" stroke="#b9b8b0"/>
+       <rect x="0" y="30" width="72" height="50" fill="url(#g-boxfront)" stroke="#b9b8b0"/>
+       <polygon points="72,30 100,12 100,62 72,80" fill="#e7e6e0" stroke="#b9b8b0"/>
+       <polygon points="38,17 58,17 52,26 32,26" fill="#b48a58" stroke="#8a6640"/>
+       <rect x="40" y="14" width="10" height="14" fill="url(#g-tape)" transform="rotate(-30 45 21)"/>
+       <text class="room" x="8" y="62" style="font-size:13px">Room B</text>
+     </g>
+     ${lead("M432,196 L432,150")}${M(512, 132, "Cardboard flap", "end")}${L(512, 147, "+ duct tape (optional)", "end")}`,
+
+    // 7 Toys
+    `<ellipse cx="240" cy="262" rx="215" ry="9" fill="#000" opacity=".1"/>
+     <g>
+       <rect x="24" y="66" width="206" height="190" fill="#f4f3ef" stroke="#b9b8b0"/>
+       <rect x="32" y="74" width="190" height="174" fill="url(#g-in-side)"/>
+       <rect x="62" y="98" width="130" height="110" fill="url(#g-in-back)"/><rect x="62" y="98" width="130" height="110" fill="url(#corr-v)"/>
+       <polygon points="32,248 222,248 192,208 62,208" fill="url(#g-in-floor)"/>
+       <polygon points="32,74 222,74 192,98 62,98" fill="#8f6d48"/>
+       <use href="#toy-elephant" x="62" y="184" width="62" height="48"/>
+       <use href="#toy-zebra" x="120" y="180" width="50" height="46"/>
+       <ellipse cx="93" cy="233" rx="6" ry="3" fill="#4aa0e6"/>
+       <text class="room" x="127" y="56" text-anchor="middle">Room B</text>
+     </g>
+     <g>
+       <rect x="250" y="66" width="206" height="190" fill="#f4f3ef" stroke="#b9b8b0"/>
+       <rect x="258" y="74" width="190" height="174" fill="url(#g-in-side)"/>
+       <rect x="288" y="98" width="130" height="110" fill="url(#g-in-back)"/><rect x="288" y="98" width="130" height="110" fill="url(#corr-v)"/>
+       <polygon points="258,248 448,248 418,208 288,208" fill="url(#g-in-floor)"/>
+       <polygon points="258,74 448,74 418,98 288,98" fill="#8f6d48"/>
+       <ellipse cx="350" cy="94" rx="7" ry="3" fill="#2a1d12"/>
+       <use href="#toy-stego" x="306" y="178" width="96" height="59"/>
+       <ellipse cx="343" cy="235" rx="7" ry="3.5" fill="#4aa0e6"/>
+       <text class="room" x="353" y="56" text-anchor="middle">Room A</text>
+     </g>
+     ${lead("M150,196 L150,170")}${M(150, 160, "Toys", "middle")}
+     ${lead("M380,186 L470,150")}${M(474, 146, "Toy")}
+     ${lead("M343,238 L343,284")}${M(343, 296, "Mounting putty under each toy", "middle")}`,
+
+    // 8 Put together and check
+    `<ellipse cx="200" cy="246" rx="170" ry="10" fill="#000" opacity=".12"/>
+     <polygon points="48,112 196,112 196,84 64,84" fill="#fbfbf8" stroke="#bdbdb5"/>
+     <rect x="48" y="112" width="148" height="124" fill="url(#g-boxfront)" stroke="#bdbdb5"/>
+     ${pin(58, 112, 236)}
+     <rect x="76" y="144" width="80" height="80" fill="none" stroke="#3a3f47"/>
+     <text class="room" x="80" y="137">Room B</text>
+     <polygon points="204,112 352,112 336,84 204,84" fill="#fbfbf8" stroke="#bdbdb5"/>
+     <rect x="204" y="112" width="148" height="124" fill="url(#g-boxfront)" stroke="#bdbdb5"/>
+     <line x1="342" y1="112" x2="342" y2="236" stroke="#2c4f8c" stroke-width="1.5"/><line x1="338" y1="112" x2="338" y2="236" stroke="#2c4f8c" stroke-width="1.5"/>
+     <rect x="244" y="144" width="80" height="80" fill="none" stroke="#3a3f47"/>
+     <text class="room" x="236" y="137">Room A</text>
+     <rect x="170" y="109" width="26" height="130" fill="#f3f3ef" stroke="#c4c4bc"/><rect x="204" y="109" width="26" height="130" fill="#f3f3ef" stroke="#c4c4bc"/>
+     <polygon points="170,109 196,109 196,82 172,82" fill="#fafaf7" stroke="#c4c4bc"/><polygon points="204,109 230,109 228,82 204,82" fill="#fafaf7" stroke="#c4c4bc"/>
+     <rect x="190" y="81" width="20" height="159" fill="url(#g-tape)"/>
+     ${flashlight(318, 60, 36)}
+     <path d="M48,160 L36,156 L36,186 L48,190 Z" fill="#eeeeea" stroke="#b4b4ac"/>
+     <path d="M352,160 L364,156 L364,186 L352,190 Z" fill="#eeeeea" stroke="#b4b4ac"/>
+     ${lead("M322,62 L372,40")}${M(376, 36, "Flashlight")}${L(376, 51, "in Room A, turned on")}
+     ${lead("M200,84 L200,52 L176,44")}${M(172, 34, "Joined lids", "end")}${L(172, 49, "one-way mirror inside", "end")}
+     ${lead("M206,200 L250,268")}${M(254, 280, "Duct tape")}${L(254, 295, "on the seam")}
+     ${lead("M36,176 L30,210")}${M(8, 226, "Viewing hole")}
+     ${lead("M364,176 L400,212")}${M(404, 226, "Viewing hole")}`
+  ];
+
+  const STAGES = [
+    { title: "Assemble the boxes", steps: "1",
+      need: ["2 bankers boxes with lids", "Duct tape"],
+      how: ["Fold both bankers boxes using the directions printed on each box.",
+            "Leave the handle holes closed. Don't punch them out.",
+            "If a handle hole opens, cover it with duct tape. Any gap lets in light and weakens the effect."],
+      alt: "A bankers box with its lid set aside and duct tape over a handle hole." },
+    { title: "Cut a window in each lid", steps: "2–3",
+      need: ["2 lids", "1 picture frame mat", "Pencil", "Box cutter", "Spare cardboard"],
+      how: ["Take the lids off and lay them inside-up.",
+            "Set a picture frame mat flush against one long side, centered. Leave about 2.5 in from each end of the lid to the outer edge of the mat.",
+            "Trace the inside edge of the mat with a pencil.",
+            "Cut out the traced rectangle with a box cutter. Put spare cardboard underneath.",
+            "Do the second lid the same way, in the exact same spot, so the windows line up.",
+            "Save the cut-out pieces for stage 4."],
+      alt: "A lid seen from above with a mat flush against one long side, about 2.5 inches from each end, a pencil tracing the inside edge, and a box cutter." },
+    { title: "Make the one-way mirror", steps: "4–5",
+      need: ["2 picture frame mats", "One-way mirror film", "Duct tape", "2 binder clips"],
+      how: ["Tape the two mats together along one long edge to make a hinged frame.",
+            "Cut one-way mirror film to 8 × 10 in, or a little smaller.",
+            "Leave the film's plastic layer on. It keeps the film stiff, which gives better reflections.",
+            "Slide the film between the mats. Clip the open long edge with two binder clips."],
+      alt: "Exploded view of a mat, the film, and a second mat, then the finished frame with duct tape on one edge and binder clips on the other." },
+    { title: "Build the slide-in frame and join the lids", steps: "6–8",
+      need: ["Both lids", "Mirror frame from stage 3", "Lid cut-outs", "Box cutter", "Duct tape"],
+      how: ["Lay one lid top-side up. Cut one saved cut-out in half lengthwise.",
+            "Set the mirror frame over the window. Place three cardboard pieces around three sides of it and tape them down. Then lift the mirror out.",
+            "Set the second lid on top, inside facing up, with the windows lined up.",
+            "Tape the lids together on three sides. Leave open the long side closest to the windows. The mirror slides in and out there.",
+            "Slide the mirror in to test it."],
+      note: "<b>Decide now:</b> with short toys, insert the mirror from the bottom. With tall toys, insert it from the top. This choice sets where the viewing holes and flashlight holes go.",
+      alt: "A lid with the mirror frame over its window, cardboard strips taped down on three sides with duct tape, open on the fourth side for sliding the mirror in." },
+    { title: "Cut the viewing holes", steps: "9",
+      need: ["Both boxes", "Box cutter", "Spare cardboard", "Duct tape"],
+      how: ["Stand the first box on its bottom, on spare cardboard.",
+            "In the center of the bottom panel, cut a three-sided flap about 1 to 1.5 in across. Cut the sides and the bottom edge.",
+            "The center is about 7.5 in from a short edge and 6 in from a long edge. Cut through both layers if the bottom is doubled.",
+            "Fold the flap out and add a duct tape tab so students can open and close it.",
+            "Repeat for the second box."],
+      alt: "The bottom panel of a bankers box with a small flap at the center, 7.5 inches from the side and 6 inches from the top, a box cutter, and a close-up of the flap folded out with a duct tape tab." },
+    { title: "Add the flashlight", steps: "10–12",
+      need: ["Both boxes", "Black marker", "Flashlight", "Pencil", "Box cutter", "Spare cardboard and duct tape (optional)"],
+      how: ["Label one box Room A and the other Room B with the marker.",
+            "On Room A, mark a spot about 5 in in from each long side.",
+            "Trace the flashlight there and cut a hole a little smaller than the tracing, so it can't slip through.",
+            "Flip the box so the hole becomes the ceiling. Push the flashlight in with the on/off end sticking out the top, shining down.",
+            "Optional: cut Room B's hole now the same way. Then remove the flashlight and seal the hole with a cardboard and duct tape flap until Lesson 2."],
+      alt: "Room A box with a flashlight pushed through a hole in its top, 5 inches from each long side, and a small Room B box with a cardboard flap taped over its hole." },
+    { title: "Add the toys", steps: "13",
+      need: ["Toys, at least 5 in tall", "Mounting putty"],
+      how: ["Stick one toy in the middle of each room with removable mounting putty. Press it down firmly.",
+            "If you have more toys, add a few to Room B. It makes the model closer to the video."],
+      alt: "Two open rooms. Room B holds an elephant and a zebra. Room A holds a blue dinosaur. Each toy sits on mounting putty." },
+    { title: "Put it together and check it", steps: "14–15",
+      need: ["Both rooms", "Joined lids", "Mirror frame", "Flashlight"],
+      how: ["Slide Room A and Room B into the joined lids, with the mirror in place.",
+            "Close everything tightly so no extra light gets in.",
+            "Put the flashlight in Room A's hole and turn it on.",
+            "Look through Room A's viewing hole. You should see the toy and its reflection.",
+            "Look through Room B's viewing hole. You should see through to the toy in Room A."],
+      note: "<b>Later in the unit:</b> the same models come back in Lesson 2, when students move the light, and in Lesson 8. Lesson 2 prep is in the OpenSciEd Box Model Modification Instructions.",
+      alt: "The finished model: two closed boxes labeled Room B and Room A, joined lids with the mirror inside, duct tape on the seam, a flashlight on Room A, and a viewing hole at each end." }
+  ];
+
+  const state = { open: 0, done: STAGES.map(() => false) };
+  const chev = `<svg class="chev" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5,7 L10,12 L15,7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+  function body(i) {
+    const s = STAGES[i];
+    return `<div class="stage-body" id="stage-body-${i}">
+      <div class="stage-grid">
+        <div class="art"><svg viewBox="0 0 520 300" role="img" aria-label="${s.alt}">${ART[i]}</svg></div>
+        <div>
+          <p class="need-h">You'll need</p>
+          <ul class="need">${s.need.map(n => `<li>${n}</li>`).join("")}</ul>
+          <ol class="how">${s.how.map(t => `<li>${t}</li>`).join("")}</ol>
+        </div>
+      </div>
+      ${s.note ? `<p class="note">${s.note}</p>` : ""}
+      <div class="actions">
+        <button type="button" class="btn${state.done[i] ? "" : " primary"}" data-act="done" data-i="${i}">${state.done[i] ? "Mark not done" : (i < STAGES.length - 1 ? "Done, next stage" : "Done")}</button>
+      </div>
+    </div>`;
+  }
+
+  function render() {
+    $("stages").innerHTML = STAGES.map((s, i) => {
+      const open = state.open === i;
+      return `<li class="stage${open ? " open" : ""}${state.done[i] ? " done" : ""}">
+        <button type="button" class="stage-btn" data-act="toggle" data-i="${i}" aria-expanded="${open}" aria-controls="stage-body-${i}">
+          <span class="n" aria-hidden="true">${state.done[i] ? "✓" : i + 1}</span>
+          <span><span class="t">${s.title}</span><span class="s">Stage ${i + 1} of ${STAGES.length} · OpenSciEd step${s.steps.length > 1 ? "s" : ""} ${s.steps}${state.done[i] ? " · done" : ""}</span></span>
+          ${chev}
+        </button>
+        ${open ? body(i) : ""}
+      </li>`;
+    }).join("");
+    const n = state.done.filter(Boolean).length;
+    $("progress").textContent = `${n} of ${STAGES.length} stages done`;
+  }
+
+  $("stages").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const i = +b.dataset.i;
+    if (b.dataset.act === "toggle") {
+      state.open = state.open === i ? -1 : i;
+      render();
+      return;
+    }
+    state.done[i] = !state.done[i];
+    if (state.done[i]) state.open = i < STAGES.length - 1 ? i + 1 : -1;
+    render();
+    const target = document.querySelector(`.stage-btn[data-i="${state.done[i] && i < STAGES.length - 1 ? i + 1 : i}"]`);
+    if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  });
+
+  render();
+})();
+</script>
