@@ -2,7 +2,7 @@
 
 On-screen models of the box model investigations in OpenSciEd Middle School Unit 6.1, Light & Matter (Lessons 1, 2 and 8). Students can use them before class, after an absence, for extra practice, or to review before the unit test.
 
-**Try it:** https://digitaldelights333.github.io/two-room-box-model/
+**Try it:** https://wisesci.github.io/two-room-box-model/
 
 ## What's inside
 
